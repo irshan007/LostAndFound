@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Navbar from './components/Navbar'
@@ -7,33 +7,8 @@ import StudentFeed from './pages/StudentFeed'
 import Login from './pages/Login'
 import DeptHeadDashboard from './pages/DeptHeadDashboard'
 import SuperAdminDashboard from './pages/SuperAdminDashboard'
-import { initialItems } from './data/mockItems'
 
 export default function App() {
-  const [items, setItems] = useState(() => {
-    const saved = localStorage.getItem('campus_lost_found_items')
-    return saved ? JSON.parse(saved) : initialItems
-  })
-
-  // Persist items to localStorage
-  useEffect(() => {
-    localStorage.setItem('campus_lost_found_items', JSON.stringify(items))
-  }, [items])
-
-  const handleAddItem = (newItem) => {
-    setItems((prev) => [newItem, ...prev])
-  }
-
-  const handleStatusChange = (id, newStatus) => {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
-    )
-  }
-
-  const handleDeleteItem = (id) => {
-    setItems((prev) => prev.filter((item) => item.id !== id))
-  }
-
   return (
     <AuthProvider>
       <BrowserRouter>
@@ -41,31 +16,23 @@ export default function App() {
           <Navbar />
           <div className="flex-1">
             <Routes>
-              {/* Public route / for StudentFeed (read-only) */}
-              <Route
-                path="/"
-                element={<StudentFeed items={items} readOnly={true} />}
-              />
+              {/* Public route — StudentFeed self-sources from dummyData.js (read-only) */}
+              <Route path="/" element={<StudentFeed />} />
 
               {/* Shared /login route for staff and admins */}
               <Route path="/login" element={<Login />} />
 
-              {/* Protected route /head/dashboard for DeptHeadDashboard (where they upload items) */}
+              {/* Protected route — Dept Head uploads & manages items */}
               <Route
                 path="/head/dashboard"
                 element={
                   <ProtectedRoute allowedRoles={['head', 'admin']}>
-                    <DeptHeadDashboard
-                      items={items}
-                      onAddItem={handleAddItem}
-                      onStatusChange={handleStatusChange}
-                      onDeleteItem={handleDeleteItem}
-                    />
+                    <DeptHeadDashboard />
                   </ProtectedRoute>
                 }
               />
 
-              {/* Protected route /admin/dashboard for SuperAdminDashboard (where they add new Dept Heads) */}
+              {/* Protected route — Super Admin manages dept heads */}
               <Route
                 path="/admin/dashboard"
                 element={
