@@ -61,10 +61,10 @@ const NavItem = ({ icon: Icon, label, active, onClick }) => (
     onClick={onClick}
     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all
       ${active
-        ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+        ? 'bg-brand-mint/15 text-brand-aubergine font-semibold shadow-sm ring-1 ring-brand-mint/30'
+        : 'text-slate-600 hover:bg-brand-ice hover:text-brand-dark'}`}
   >
-    <Icon className={`h-4.5 w-4.5 shrink-0 ${active ? 'text-indigo-600' : 'text-slate-400'}`} size={18} />
+    <Icon className={`h-4.5 w-4.5 shrink-0 ${active ? 'text-brand-mint' : 'text-slate-400'}`} size={18} />
     {label}
   </button>
 )
@@ -185,7 +185,7 @@ const DeptHeadDashboard = () => {
   const claimedCount = localItems.filter((i) => i.status === 'claimed').length
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-slate-50">
+    <div className="flex min-h-[calc(100vh-4rem)] bg-brand-ice">
 
       {/* ══════════════════════════════════════════════════════════════════
           SIDEBAR
@@ -199,14 +199,14 @@ const DeptHeadDashboard = () => {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 top-16 z-30 flex w-64 flex-col border-r border-slate-200 bg-white shadow-sm transition-transform duration-300 ease-in-out
+        className={`fixed inset-y-0 left-0 top-16 z-30 flex w-64 flex-col border-r border-brand-silver bg-white shadow-sm transition-transform duration-300 ease-in-out
           lg:static lg:translate-x-0 lg:shadow-none lg:transition-none
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         {/* ── Profile block ─────────────────────────────────────────── */}
-        <div className="border-b border-slate-100 p-5">
+        <div className="border-b border-brand-silver p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white shadow-sm">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-aubergine text-sm font-bold text-white shadow-sm">
               {headProfile?.avatarInitials ||
                 (user?.name ? user.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() : 'DH')}
             </div>
@@ -215,14 +215,14 @@ const DeptHeadDashboard = () => {
                 {headProfile?.name || user?.name || 'Dept Head'}
               </p>
               <p className="flex items-center gap-1 truncate text-xs text-slate-500">
-                <Building2 className="h-3 w-3 shrink-0 text-indigo-400" />
+                <Building2 className="h-3 w-3 shrink-0 text-brand-mint" />
                 {headDepartment}
               </p>
             </div>
           </div>
 
           {/* Role badge */}
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-aubergine/10 px-2.5 py-1 text-[11px] font-semibold text-brand-aubergine">
             <ShieldCheck className="h-3 w-3" />
             Dept Head · Tier 2
           </div>
@@ -246,7 +246,7 @@ const DeptHeadDashboard = () => {
             onClick={() => { setActiveSection('items'); setSidebarOpen(false) }}
           />
 
-          <div className="my-3 border-t border-slate-100" />
+          <div className="my-3 border-t border-brand-silver" />
           <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
             Quick Links
           </p>
@@ -254,7 +254,7 @@ const DeptHeadDashboard = () => {
             to="/"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-brand-ice hover:text-brand-dark transition-colors"
           >
             <Eye size={18} className="shrink-0 text-slate-400" />
             View Student Feed
@@ -263,7 +263,7 @@ const DeptHeadDashboard = () => {
         </nav>
 
         {/* ── Logout ─────────────────────────────────────────────────── */}
-        <div className="border-t border-slate-100 p-3">
+        <div className="border-t border-brand-silver p-3">
           <button
             onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
@@ -280,7 +280,7 @@ const DeptHeadDashboard = () => {
       <div className="flex flex-1 flex-col overflow-hidden">
 
         {/* ── Top bar (mobile hamburger + page title) ─────────────────── */}
-        <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+        <div className="flex items-center gap-3 border-b border-brand-silver bg-white px-4 py-3 lg:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
             className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
@@ -350,11 +350,11 @@ const DeptHeadDashboard = () => {
           ╚══════════════════════════════════════════════════════════╝ */}
           {activeSection === 'upload' && (
             <div className="max-w-2xl">
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+              <div className="rounded-2xl border border-brand-silver bg-white shadow-sm overflow-hidden">
 
                 {/* Card header */}
-                <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-6 py-4">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                <div className="flex items-center gap-3 border-b border-brand-silver bg-brand-ice/50 px-6 py-4">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-aubergine text-white shadow-sm">
                     <Upload className="h-4 w-4" />
                   </div>
                   <div>
@@ -383,7 +383,7 @@ const DeptHeadDashboard = () => {
                       value={form.imageUrl}
                       onChange={handleChange}
                       placeholder="https://images.unsplash.com/..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                      className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
                     />
                     <ImagePreview url={form.imageUrl} />
                   </div>
@@ -402,7 +402,7 @@ const DeptHeadDashboard = () => {
                       onChange={handleChange}
                       required
                       placeholder="e.g. Sony WH-1000XM4 Headphones (Black)"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                      className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
                     />
                   </div>
 
@@ -423,7 +423,7 @@ const DeptHeadDashboard = () => {
                       onChange={handleChange}
                       required
                       placeholder="Describe the item in detail — color, brand markings, serial number, stickers, case type, etc. The more specific, the easier for the owner to identify."
-                      className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                      className="w-full resize-none rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
                     />
                   </div>
 
@@ -444,7 +444,7 @@ const DeptHeadDashboard = () => {
                       onChange={handleChange}
                       required
                       placeholder="e.g. Library — 2nd Floor, Table 14 near window"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                      className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
                     />
                   </div>
 
@@ -483,7 +483,7 @@ const DeptHeadDashboard = () => {
                         value={form.dateFound}
                         onChange={handleChange}
                         required
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                        className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
                       />
                     </div>
                   </div>
@@ -499,7 +499,7 @@ const DeptHeadDashboard = () => {
                         name="category"
                         value={form.category}
                         onChange={handleChange}
-                        className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                        className="w-full appearance-none rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 pr-10 text-sm text-brand-dark focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
                       >
                         {CATEGORIES.map((cat) => (
                           <option key={cat} value={cat}>{cat}</option>
@@ -510,10 +510,10 @@ const DeptHeadDashboard = () => {
                   </div>
 
                   {/* ── Divider + Actions ────────────────────── */}
-                  <div className="border-t border-slate-100 pt-4 flex items-center gap-3">
+                  <div className="border-t border-brand-silver pt-4 flex items-center gap-3">
                     <button
                       type="submit"
-                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-[0.98] transition-all"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-aubergine px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-dark active:scale-[0.98] transition-all"
                     >
                       <Upload className="h-4 w-4" />
                       Publish to Student Feed
@@ -548,7 +548,7 @@ const DeptHeadDashboard = () => {
                 </div>
                 <button
                   onClick={() => setActiveSection('upload')}
-                  className="hidden sm:flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors shadow-xs"
+                  className="hidden sm:flex items-center gap-1.5 rounded-xl bg-brand-aubergine px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark transition-colors shadow-sm"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Post New Item
@@ -567,16 +567,16 @@ const DeptHeadDashboard = () => {
                   </p>
                   <button
                     onClick={() => setActiveSection('upload')}
-                    className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
+                    className="mt-4 rounded-xl bg-brand-aubergine px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark transition-colors"
                   >
                     Upload First Item
                   </button>
                 </div>
               ) : (
                 /* Data table */
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+                <div className="overflow-hidden rounded-2xl border border-brand-silver bg-white shadow-sm">
                   {/* Table header row */}
-                  <div className="hidden grid-cols-[2fr_1.2fr_1fr_1fr_auto] gap-4 border-b border-slate-100 bg-slate-50/80 px-5 py-3 text-[11px] font-bold uppercase tracking-widest text-slate-400 sm:grid">
+                  <div className="hidden grid-cols-[2fr_1.2fr_1fr_1fr_auto] gap-4 border-b border-brand-silver bg-brand-ice/80 px-5 py-3 text-[11px] font-bold uppercase tracking-widest text-slate-400 sm:grid">
                     <span>Item</span>
                     <span>Location</span>
                     <span>Date</span>
@@ -585,7 +585,7 @@ const DeptHeadDashboard = () => {
                   </div>
 
                   {/* Table rows */}
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-brand-silver">
                     {localItems.map((item) => (
                       <li
                         key={item.id}
@@ -636,8 +636,8 @@ const DeptHeadDashboard = () => {
                             title={item.status === 'active' ? 'Mark as Claimed' : 'Reopen as Active'}
                             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all
                               ${item.status === 'active'
-                                ? 'bg-slate-900 text-white hover:bg-slate-700'
-                                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+                                ? 'bg-brand-aubergine text-white hover:bg-brand-dark'
+                                : 'border border-brand-silver bg-white text-slate-600 hover:bg-brand-ice'}`}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             <span className="hidden sm:inline">
@@ -657,7 +657,7 @@ const DeptHeadDashboard = () => {
                   </ul>
 
                   {/* Table footer */}
-                  <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500">
+                  <div className="flex items-center justify-between border-t border-brand-silver bg-brand-ice/50 px-5 py-3 text-xs text-slate-500">
                     <span>
                       {localItems.length} item{localItems.length !== 1 ? 's' : ''} total
                       · {activeCount} active · {claimedCount} claimed

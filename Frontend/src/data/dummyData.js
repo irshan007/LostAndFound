@@ -4,6 +4,7 @@
  *
  * Exports:
  *  - users        : 1 super_admin + 3 dept_head accounts
+ *  - authUsers    : Dummy username/password accounts for authentication
  *  - departments  : List of campus department names
  *  - items        : 6 realistic lost & found items
  */
@@ -72,6 +73,12 @@ export const users = [
   },
 ]
 
+export const authUsers = [
+  { id: 1, username: 'super', password: '123', role: 'superadmin', name: 'Main Admin' },
+  { id: 2, username: 'cse_head', password: '123', role: 'depthead', department: 'CSE Block', name: 'CSE Dept Admin' },
+  { id: 3, username: 'student', password: '123', role: 'student', name: 'Alex Morgan' },
+]
+
 // ---------------------------------------------------------------------------
 // DEPARTMENTS
 // Flat list of campus department names used in dropdowns and filters.
@@ -90,7 +97,9 @@ export const departments = [
 // ---------------------------------------------------------------------------
 // ITEMS
 // 6 realistic lost & found entries.
-//  - imageUrl : Unsplash photos sized 600px wide, cropped to fit
+//  - imageFile : uploaded image file, null until an image is added
+//  - foundAt : location where the item was originally found
+//  - currentPickupBlock : location where the item is currently stored
 //  - status   : 'active' | 'claimed'
 //  - postedBy : references a dept_head id from the users array above
 // ---------------------------------------------------------------------------
@@ -100,9 +109,9 @@ export const items = [
     title: 'Apple AirPods Pro (2nd Gen) — White Charging Case',
     description:
       'Found on a study desk on the 2nd floor. The case has a small silver carabiner clip and a minor scratch on the lid. Safely kept at the Library helpdesk counter. Owner may collect after identity verification.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?w=600&auto=format&fit=crop',
-    locationFound: 'Main Library — 2nd Floor Study Cubicles',
+    imageFile: null,
+    foundAt: 'Main Library — 2nd Floor Study Cubicles',
+    currentPickupBlock: 'Main Library Helpdesk',
     dateFound: '2026-10-25',
     status: 'active',
     category: 'Electronics',
@@ -114,9 +123,9 @@ export const items = [
     title: 'Dell 65W USB-C Laptop Charger',
     description:
       'A Dell 65W USB-C laptop charger found plugged into a power strip in the CSE lab. Labelled "Akhil" in permanent marker near the connector end. Kept at CSE department office for collection.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop',
-    locationFound: 'CSE Block — Lab 3 (Ground Floor)',
+    imageFile: null,
+    foundAt: 'CSE Block — Lab 3 (Ground Floor)',
+    currentPickupBlock: 'CSE Department Office',
     dateFound: '2026-10-24',
     status: 'active',
     category: 'Electronics',
@@ -128,9 +137,9 @@ export const items = [
     title: 'Mitutoyo Vernier Caliper — Stainless Steel',
     description:
       'A Mitutoyo stainless steel vernier caliper found near the lathe machine after the 3rd-year batch practical session. Engraved with roll number "ME22B047". Stored at the Mechanical Dept office.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1609191034680-cced8fd5d33f?w=600&auto=format&fit=crop',
-    locationFound: 'Mechanical Workshop — Tool Room B',
+    imageFile: null,
+    foundAt: 'Mechanical Workshop — Tool Room B',
+    currentPickupBlock: 'Mechanical Department Office',
     dateFound: '2026-10-23',
     status: 'active',
     category: 'Tools & Equipment',
@@ -142,9 +151,9 @@ export const items = [
     title: 'Navy Blue Wildcraft Backpack',
     description:
       'A large navy-blue Wildcraft backpack left behind after the Friday seminar. Contains an unmarked spiral notebook and a geometry set. No name or contact inside. Currently at Library lost-property shelf.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&auto=format&fit=crop',
-    locationFound: 'Library Seminar Hall — Row 4',
+    imageFile: null,
+    foundAt: 'Library Seminar Hall — Row 4',
+    currentPickupBlock: 'Library Lost-Property Shelf',
     dateFound: '2026-10-22',
     status: 'claimed',
     category: 'Bags & Luggage',
@@ -156,9 +165,9 @@ export const items = [
     title: 'Student ID Card — Priya Sharma (CS21B031)',
     description:
       'Campus photo ID card for student Priya Sharma (Roll No. CS21B031, CSE 3rd Year). Found on a lab bench after practical hours. Submitted to the CSE department office for claim.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1618477202872-89cec6f695e3?w=600&auto=format&fit=crop',
-    locationFound: 'CSE Block — Programming Lab 1',
+    imageFile: null,
+    foundAt: 'CSE Block — Programming Lab 1',
+    currentPickupBlock: 'CSE Department Office',
     dateFound: '2026-10-26',
     status: 'active',
     category: 'Cards & IDs',
@@ -170,9 +179,9 @@ export const items = [
     title: 'Ray-Ban Prescription Eyeglasses — Tortoise Shell Frame',
     description:
       'A pair of Ray-Ban prescription glasses in a black hard case found on a workbench. Left after the 2nd-year engineering drawing session. Lens appears to be around -2.5 dioptre. Kept at Mechanical Dept reception.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1574258495973-f010dfbb5371?w=600&auto=format&fit=crop',
-    locationFound: 'Mechanical Block — Drawing Hall (Room 202)',
+    imageFile: null,
+    foundAt: 'Mechanical Block — Drawing Hall (Room 202)',
+    currentPickupBlock: 'Mechanical Department Reception',
     dateFound: '2026-10-21',
     status: 'claimed',
     category: 'Personal Items',

@@ -1,11 +1,24 @@
 @import "tailwindcss";
 
+@theme {
+  --color-renew-bg: #e4f3f0;
+  --color-renew-text: #143834;
+  --color-renew-primary: #449b8e;
+  --color-renew-surface: #ffffff;
+
+  --color-dark-bg: #0b1310; /* A very deep, almost black forest slate */
+  --color-primary-green: #50C878; /* The core action color */
+  --color-soft-mint: #7FE0A1; /* The secondary/highlight color */
+  --color-glass-surface: rgba(255, 255, 255, 0.04);
+  --color-glass-border: rgba(127, 224, 161, 0.15); /* Faint mint border */
+  --color-text-main: #f8fafc;
+  --color-text-muted: #94a3b8;
+}
+
 :root {
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color: #0f172a;
-  background-color: #f8fafc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -15,7 +28,20 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #f8fafc;
+  background-color: var(--color-dark-bg);
+  color: var(--color-text-main);
+}
+
+.glass-card {
+  @apply bg-glass-surface backdrop-blur-lg border border-glass-border shadow-lg rounded-3xl;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary-green px-7 py-3.5 text-sm font-bold text-black transition-colors duration-200 hover:bg-soft-mint focus:outline-none focus:ring-2 focus:ring-soft-mint/40 cursor-pointer shadow-sm;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-transparent border border-soft-mint px-7 py-3.5 text-sm font-semibold text-soft-mint transition-colors duration-200 hover:bg-soft-mint/10 focus:outline-none focus:ring-2 focus:ring-soft-mint/30 cursor-pointer;
 }
 
 #root {
