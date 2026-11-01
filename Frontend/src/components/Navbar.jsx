@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import {
   ShieldCheck,
   Search,
@@ -24,6 +24,22 @@ export const Navbar = () => {
 
   const isActive = (path) => location.pathname === path
 
+  const homeRoute =
+    role === 'student'
+      ? '/feed'
+      : role === 'dept_head'
+      ? '/admin/dashboard'
+      : role === 'super_admin'
+      ? '/superadmin/dashboard'
+      : '/'
+
+  const getRoleDisplayName = () => {
+    if (role === 'super_admin' || role === 'superadmin') return 'Super Admin'
+    if (role === 'dept_head' || role === 'depthead') return 'Dept Head'
+    if (role === 'student') return 'Student'
+    return 'Guest'
+  }
+
   return (
     <header className="sticky top-0 z-40 w-full bg-dark-bg/80 border-b border-glass-border backdrop-blur-md transition-all">
       {/* ── Inner constraint ────────────────────────────────────────── */}
@@ -33,7 +49,7 @@ export const Navbar = () => {
             LEFT — Logo / Brand
         ══════════════════════════════ */}
         <Link
-          to={isAuthenticated ? '/feed' : '/'}
+          to={homeRoute}
           className="group flex shrink-0 items-center gap-3"
           aria-label="Campus Lost & Found — home"
         >
@@ -62,22 +78,24 @@ export const Navbar = () => {
             CENTER — Nav links
         ══════════════════════════════ */}
         <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
-          {/* Student Feed */}
-          <NavLink to="/feed" active={isActive('/feed')}>
-            <Search className="h-3.5 w-3.5" strokeWidth={2.2} />
-            Browse Items
-          </NavLink>
+          {/* Student Feed — shown when authenticated as student */}
+          {isAuthenticated && role === 'student' && (
+            <NavLink to="/feed" active={isActive('/feed')}>
+              <Search className="h-3.5 w-3.5" strokeWidth={2.2} />
+              Browse Items
+            </NavLink>
+          )}
 
-          {/* Dept Head — shown when authenticated as head or admin */}
-          {isAuthenticated && role === 'depthead' && (
+          {/* Dept Head — shown when authenticated as dept_head */}
+          {isAuthenticated && (role === 'dept_head' || role === 'depthead') && (
             <NavLink to="/admin/dashboard" active={isActive('/admin/dashboard')}>
               <Building2 className="h-3.5 w-3.5" strokeWidth={2.2} />
               Dept Head
             </NavLink>
           )}
 
-          {/* Super Admin */}
-          {isAuthenticated && role === 'superadmin' && (
+          {/* Super Admin — shown when authenticated as super_admin */}
+          {isAuthenticated && (role === 'super_admin' || role === 'superadmin') && (
             <NavLink to="/superadmin/dashboard" active={isActive('/superadmin/dashboard')}>
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
               Admin
@@ -95,7 +113,7 @@ export const Navbar = () => {
               <div className="hidden sm:flex items-center gap-2 rounded-full border border-glass-border bg-glass-surface px-3 py-1.5 shadow-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-soft-mint">
-                  {role === 'superadmin' ? 'Super Admin' : 'Dept Head'}
+                  {getRoleDisplayName()}
                 </span>
                 {currentUser?.name && (
                   <span className="text-[11px] text-text-muted truncate max-w-[90px]">
@@ -108,23 +126,23 @@ export const Navbar = () => {
               <button
                 onClick={handleLogout}
                 title="Sign out"
-                className="inline-flex items-center gap-1.5 rounded-full border border-glass-border bg-glass-surface px-4 py-2 text-xs font-semibold text-text-muted shadow-sm transition-all hover:border-rose-400/50 hover:bg-rose-500/10 hover:text-rose-400 active:scale-[0.97]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-glass-border bg-glass-surface px-4 py-2 text-xs font-semibold text-text-muted shadow-sm transition-all hover:border-rose-400/50 hover:bg-rose-500/10 hover:text-rose-400 active:scale-[0.97] cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Logout</span>
               </button>
             </>
           ) : (
-            /* ── Admin Login CTA (unauthenticated) ── */
+            /* ── Login CTA (unauthenticated) ── */
             <Link
-              to="/admin/login"
+              to="/"
               className="btn-secondary group inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold shadow-sm transition-all duration-300 hover:shadow-md hover:scale-[1.03] active:scale-[0.97]"
             >
               <Lock
                 className="h-3.5 w-3.5 text-soft-mint transition-transform duration-300 group-hover:rotate-12"
                 strokeWidth={2.5}
               />
-              Admin Login
+              Sign In
             </Link>
           )}
         </div>

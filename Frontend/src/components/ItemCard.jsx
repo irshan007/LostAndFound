@@ -5,18 +5,14 @@ import { users } from '../data/dummyData'
 /**
  * ItemCard
  * Premium glassmorphic card for the public StudentFeed grid.
- *
- * Props:
- *  - item              : item object from dummyData.js
- *  - onOpen            : callback(item) — opens the detail modal (public mode)
- *  - isAdmin           : (optional) shows admin controls instead of modal trigger
- *  - onStatusChange    : admin-only handler (id, newStatus)
- *  - onDeleteItem      : admin-only handler (id)
  */
 export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDeleteItem }) => {
   const isClaimed = item.status === 'claimed'
   const postedUser = users.find((u) => u.id === item.postedBy)
-  const departmentName = postedUser?.department || item.category
+  const departmentName = item.department || postedUser?.department || item.category || 'Campus'
+  const imageSrc = item.imageUrl || item.imageFile
+  const locationText = item.location || item.foundAt || 'Campus Grounds'
+  const dateText = item.date || item.dateFound
 
   return (
     <article
@@ -34,9 +30,9 @@ export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDele
           TOP HALF — Image with rounded-t-3xl
       ════════════════════════════════════════════ */}
       <div className="relative h-56 w-full overflow-hidden rounded-t-3xl bg-dark-bg/60">
-        {item.imageFile ? (
+        {imageSrc ? (
           <img
-            src={item.imageFile}
+            src={imageSrc}
             alt={item.title}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
@@ -47,7 +43,7 @@ export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDele
           </div>
         )}
 
-        {/* ── Status badge — floats over the bottom-left image corner ── */}
+        {/* Status badge */}
         <span
           className="absolute bottom-3 left-4 inline-flex items-center gap-1.5 rounded-full border border-primary-green/30 bg-primary-green/10 px-3 py-1 text-[11px] font-semibold text-soft-mint shadow-sm backdrop-blur-md"
         >
@@ -55,12 +51,12 @@ export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDele
           {isClaimed ? 'Claimed' : 'Found'}
         </span>
 
-        {/* Department name pill tag — top-right */}
+        {/* Department name pill */}
         <span className="absolute right-3.5 top-3.5 inline-flex items-center rounded-full border border-primary-green/30 bg-primary-green/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-soft-mint uppercase shadow-sm backdrop-blur-md">
           {departmentName}
         </span>
 
-        {/* ── Hover reveal: click-to-view arrow (public mode only) ── */}
+        {/* Hover reveal icon */}
         {!isAdmin && (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex h-10 w-10 translate-y-3 items-center justify-center rounded-full bg-primary-green text-black opacity-0 shadow-lg ring-2 ring-soft-mint/30 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
@@ -75,7 +71,7 @@ export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDele
       ════════════════════════════════════════════ */}
       <div className="flex flex-1 flex-col gap-3 p-6">
 
-        {/* Item ID — subtle monospaced label */}
+        {/* Item ID & Category */}
         <div className="flex items-center justify-between">
           <span className="font-mono text-[10px] font-medium tracking-widest text-text-muted uppercase">
             {item.id}
@@ -92,27 +88,27 @@ export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDele
           {item.title}
         </h3>
 
-        {/* ── Meta row: location + date ─────────────────── */}
+        {/* Location & Date */}
         <div className="mt-auto flex items-center justify-between border-t border-glass-border pt-4 text-xs text-text-muted">
-          {/* Location */}
           <span className="flex min-w-0 items-center gap-1.5 truncate text-text-muted">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-soft-mint" strokeWidth={2} />
-            <span className="truncate text-text-muted">{item.foundAt}</span>
+            <span className="truncate text-text-muted">{locationText}</span>
           </span>
 
-          {/* Date */}
-          <span className="ml-3 flex shrink-0 items-center gap-1 text-text-muted">
-            <Calendar className="h-3.5 w-3.5 text-text-muted" strokeWidth={2} />
-            <span className="text-text-muted">
-              {new Date(item.dateFound).toLocaleDateString('en-IN', {
-                day: '2-digit',
-                month: 'short',
-              })}
+          {dateText && (
+            <span className="ml-3 flex shrink-0 items-center gap-1 text-text-muted">
+              <Calendar className="h-3.5 w-3.5 text-text-muted" strokeWidth={2} />
+              <span className="text-text-muted">
+                {new Date(dateText).toLocaleDateString('en-IN', {
+                  day: '2-digit',
+                  month: 'short',
+                })}
+              </span>
             </span>
-          </span>
+          )}
         </div>
 
-        {/* ── Admin controls (only when isAdmin=true) ──────────── */}
+        {/* Admin controls */}
         {isAdmin && (
           <div className="flex items-center gap-2 border-t border-glass-border pt-4">
             <button
@@ -120,23 +116,28 @@ export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDele
                 e.stopPropagation()
                 onStatusChange?.(item.id, isClaimed ? 'active' : 'claimed')
               }}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-all active:scale-[0.97]
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-all active:scale-[0.97] cursor-pointer
                 ${isClaimed
                   ? 'btn-secondary py-2 text-xs'
                   : 'btn-primary py-2 text-xs'
                 }`}
             >
-              {isClaimed
-                ? <><RotateCcw className="h-3.5 w-3.5" /> Reopen</>
-                : <><CheckCircle2 className="h-3.5 w-3.5" /> Mark Claimed</>
-              }
+              {isClaimed ? (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5" /> Reopen
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Mark Claimed
+                </>
+              )}
             </button>
             <button
               onClick={(e) => {
                 e.stopPropagation()
                 onDeleteItem?.(item.id)
               }}
-              className="rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition-all hover:bg-rose-500/20 active:scale-[0.97]"
+              className="rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition-all hover:bg-rose-500/20 active:scale-[0.97] cursor-pointer"
               title="Delete item"
             >
               <Trash2 className="h-3.5 w-3.5" />

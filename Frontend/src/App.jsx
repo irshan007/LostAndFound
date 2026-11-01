@@ -2,40 +2,50 @@ import React from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Navbar from './components/Navbar'
-import AdminUploadForm from './components/AdminUploadForm'
 import ProtectedRoute from './components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import StudentFeed from './pages/StudentFeed'
+import DeptHeadDashboard from './pages/DeptHeadDashboard'
 import SuperAdminDashboard from './pages/SuperAdminDashboard'
 
 const AppRoutes = () => {
   const { pathname } = useLocation()
-  const isLoginPage = pathname === '/login' || pathname === '/admin/login' || pathname === '/superadmin/login'
+  const isLoginPage = pathname === '/' || pathname === '/login'
 
   return (
     <div className="min-h-screen flex flex-col bg-dark-bg text-text-main font-sans antialiased">
       {!isLoginPage && <Navbar />}
       <div className="flex-1">
         <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<StudentFeed />} />
+          {/* Default landing & Login */}
+          <Route path="/" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/admin/login" element={<LoginPage />} />
-          <Route path="/superadmin/login" element={<LoginPage />} />
 
-          {/* Protected routes */}
+          {/* Student Feed — Protected exclusively for authenticated students */}
           <Route
-            path="/admin/dashboard"
+            path="/feed"
             element={
-              <ProtectedRoute allowedRoles={['depthead']}>
-                <AdminUploadForm />
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentFeed />
               </ProtectedRoute>
             }
           />
+
+          {/* Department Head Dashboard */}
+          <Route
+            path="/admin/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['dept_head']}>
+                <DeptHeadDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Super Admin Dashboard */}
           <Route
             path="/superadmin/dashboard"
             element={
-              <ProtectedRoute allowedRoles={['superadmin']}>
+              <ProtectedRoute allowedRoles={['super_admin']}>
                 <SuperAdminDashboard />
               </ProtectedRoute>
             }

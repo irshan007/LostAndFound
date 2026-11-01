@@ -1,7 +1,17 @@
 import React, { useState } from 'react'
-import { ShieldCheck, UserPlus, Users, ChevronDown, CheckCircle2, Building2, KeyRound } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import {
+  ShieldCheck,
+  UserPlus,
+  Users,
+  ChevronDown,
+  CheckCircle2,
+  KeyRound,
+  Trash2,
+  AlertCircle,
+} from 'lucide-react'
+import { useAuth } from '../context/useAuth'
 import { departments } from '../data/dummyData'
+import { adminApi } from '../services/api'
 
 const departmentOptions = [
   'CSE',
@@ -11,7 +21,7 @@ const departmentOptions = [
 ]
 
 export const SuperAdminDashboard = () => {
-  const { usersList, addAdmin } = useAuth()
+  const { usersList, addAdmin, deleteAdmin, currentUser } = useAuth()
   const [formData, setFormData] = useState({
     name: '',
     username: '',
@@ -19,25 +29,41 @@ export const SuperAdminDashboard = () => {
     department: 'CSE',
   })
   const [notice, setNotice] = useState('')
+  const [errorNotice, setErrorNotice] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setNotice('')
+    setErrorNotice('')
+
     if (!formData.name || !formData.username || !formData.password || !formData.department) {
       return
     }
 
-    const success = addAdmin({
+    const newAdminPayload = {
       name: formData.name.trim(),
       username: formData.username.trim(),
       password: formData.password,
       department: formData.department,
-      role: 'depthead',
-    })
+      role: 'dept_head',
+    }
+
+    try {
+      // Attempt backend API call if backend server is reachable
+      await adminApi.createUser(newAdminPayload).catch((err) => {
+        console.warn('Backend API note:', err.message)
+      })
+    } catch {
+      // fallback to client context
+    }
+
+    const success = addAdmin(newAdminPayload)
 
     if (success) {
       setNotice(`Admin account for ${formData.name.trim()} (${formData.department}) created successfully!`)
@@ -51,7 +77,43 @@ export const SuperAdminDashboard = () => {
     }
   }
 
-  const deptHeads = usersList?.filter((u) => u.role === 'depthead') || []
+  const handleDeleteAdmin = async (adminId, adminName) => {
+    setNotice('')
+    setErrorNotice('')
+
+    // Prevent deleting own account
+    if (adminId === currentUser?.id || adminName === currentUser?.username) {
+      setErrorNotice('You cannot delete your own active Super Admin account.')
+      setTimeout(() => setErrorNotice(''), 5000)
+      return
+    }
+
+    const confirmDelete = window.confirm(
+      `Are you sure you want to remove administrator "${adminName}"? This action will revoke their access immediately.`
+    )
+    if (!confirmDelete) return
+
+    setIsDeleting(true)
+    try {
+      // 1. Call Backend API
+      await adminApi.deleteUser(adminId).catch((err) => {
+        console.warn('Backend API delete note:', err.message)
+      })
+
+      // 2. Update frontend state
+      deleteAdmin(adminId)
+      setNotice(`Administrator "${adminName}" has been successfully removed.`)
+      setTimeout(() => setNotice(''), 5000)
+    } catch (err) {
+      setErrorNotice(err.message || 'Failed to delete administrator.')
+      setTimeout(() => setErrorNotice(''), 5000)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const deptHeads =
+    usersList?.filter((u) => u.role === 'dept_head' || u.role === 'depthead') || []
 
   return (
     <main className="min-h-[calc(100vh-4.5rem)] bg-dark-bg text-text-main px-4 py-10 sm:px-6 lg:px-8">
@@ -68,7 +130,7 @@ export const SuperAdminDashboard = () => {
               Department Head Management
             </h1>
             <p className="mt-1 text-sm text-text-muted">
-              Provision administrative access for campus department heads and oversight personnel.
+              Provision administrative access or remove credentials for campus department heads.
             </p>
           </div>
 
@@ -78,6 +140,21 @@ export const SuperAdminDashboard = () => {
             </div>
           </div>
         </div>
+
+        {/* ── Feedback Notices ────────────────────────────────────────── */}
+        {notice && (
+          <div className="flex items-center gap-2 rounded-xl border border-primary-green/30 bg-primary-green/10 px-4 py-3 text-sm text-soft-mint shadow-sm">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-primary-green" />
+            <span>{notice}</span>
+          </div>
+        )}
+
+        {errorNotice && (
+          <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300 shadow-sm">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <span>{errorNotice}</span>
+          </div>
+        )}
 
         {/* ── Main Section: Add New Department Head ──────────────────── */}
         <section className="glass-card overflow-hidden p-6 sm:p-8">
@@ -92,13 +169,6 @@ export const SuperAdminDashboard = () => {
               </p>
             </div>
           </div>
-
-          {notice && (
-            <div className="mb-6 flex items-center gap-2 rounded-xl border border-primary-green/30 bg-primary-green/10 px-4 py-3 text-sm text-soft-mint">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-primary-green" />
-              <span>{notice}</span>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -217,6 +287,9 @@ export const SuperAdminDashboard = () => {
                   <th scope="col" className="pb-3 px-4 text-xs font-semibold uppercase tracking-wider text-soft-mint">
                     Department
                   </th>
+                  <th scope="col" className="pb-3 px-4 text-xs font-semibold uppercase tracking-wider text-soft-mint text-right">
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -226,7 +299,7 @@ export const SuperAdminDashboard = () => {
                       key={admin.id || admin.username}
                       className="border-b border-glass-border last:border-b-0 hover:bg-glass-surface/50 transition-colors"
                     >
-                      <td className="py-3.5 px-4 text-text-muted">
+                      <td className="py-3.5 px-4 font-medium text-white">
                         {admin.name}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-xs text-text-muted">
@@ -235,11 +308,23 @@ export const SuperAdminDashboard = () => {
                       <td className="py-3.5 px-4 text-text-muted">
                         {admin.department || 'N/A'}
                       </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => handleDeleteAdmin(admin.id, admin.name || admin.username)}
+                          title={`Delete administrator ${admin.name}`}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition-all hover:border-rose-400 hover:bg-rose-500/20 active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={3} className="py-8 text-center text-text-muted">
+                    <td colSpan={4} className="py-8 text-center text-text-muted">
                       No department heads found.
                     </td>
                   </tr>

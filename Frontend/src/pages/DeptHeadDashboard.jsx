@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import {
   Upload,
   LayoutDashboard,
@@ -23,33 +23,26 @@ import {
   Eye,
   Menu,
 } from 'lucide-react'
-import { items as seedItems, users, departments } from '../data/dummyData'
+import { users, categories } from '../data/dummyData'
 
-// ─── Category list (kept local to avoid coupling with mockItems) ─────────────
-const CATEGORIES = [
-  'Electronics',
-  'Cards & IDs',
-  'Bags & Luggage',
-  'Keys & Accessories',
-  'Books & Notes',
-  'Personal Items',
-  'Tools & Equipment',
-  'Clothing & Accessories',
-  'Other',
-]
+// Helper for pure default date string
+const getTodayDateString = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 // ─── Status badge helper ─────────────────────────────────────────────────────
 const StatusBadge = ({ status }) => {
   if (status === 'claimed')
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-glass-border bg-glass-surface px-2.5 py-0.5 text-[11px] font-semibold text-text-muted">
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
         Claimed
       </span>
     )
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-green/30 bg-primary-green/10 px-2.5 py-0.5 text-[11px] font-semibold text-soft-mint">
+      <span className="h-1.5 w-1.5 rounded-full bg-primary-green animate-pulse" />
       Active
     </span>
   )
@@ -59,12 +52,12 @@ const StatusBadge = ({ status }) => {
 const NavItem = ({ icon: Icon, label, active, onClick }) => (
   <button
     onClick={onClick}
-    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all
+    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all cursor-pointer
       ${active
-        ? 'bg-brand-mint/15 text-brand-aubergine font-semibold shadow-sm ring-1 ring-brand-mint/30'
-        : 'text-slate-600 hover:bg-brand-ice hover:text-brand-dark'}`}
+        ? 'bg-primary-green text-black font-bold shadow-sm'
+        : 'text-text-muted hover:bg-glass-surface hover:text-white'}`}
   >
-    <Icon className={`h-4.5 w-4.5 shrink-0 ${active ? 'text-brand-mint' : 'text-slate-400'}`} size={18} />
+    <Icon className={`h-4.5 w-4.5 shrink-0 ${active ? 'text-black' : 'text-text-muted'}`} size={18} />
     {label}
   </button>
 )
@@ -74,18 +67,18 @@ const ImagePreview = ({ url }) => {
   const [error, setError] = useState(false)
   if (!url) return null
   return (
-    <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+    <div className="mt-2 overflow-hidden rounded-xl border border-glass-border bg-black/40">
       {!error ? (
         <img
           src={url}
           alt="Preview"
           onError={() => setError(true)}
-          className="h-32 w-full object-cover"
+          className="h-36 w-full object-cover"
         />
       ) : (
-        <div className="flex h-24 items-center justify-center gap-2 text-xs text-slate-400">
-          <AlertCircle className="h-4 w-4" />
-          Unable to load image from URL
+        <div className="flex h-24 items-center justify-center gap-2 text-xs text-text-muted">
+          <AlertCircle className="h-4 w-4 text-rose-400" />
+          Unable to preview image from URL
         </div>
       )}
     </div>
@@ -95,44 +88,43 @@ const ImagePreview = ({ url }) => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════════
-const DeptHeadDashboard = () => {
-  const { user, logout } = useAuth()
+export const DeptHeadDashboard = () => {
+  const { user, logout, itemsList, addItem, updateItemStatus, deleteItem } = useAuth()
   const navigate = useNavigate()
 
-  // ── Resolve the logged-in head's profile from dummyData.users ────────────
-  // Falls back gracefully if using AuthContext demo login (non-dummyData user)
+  // Resolve the logged-in head's profile from dummyData.users or user state
   const headProfile = useMemo(
     () =>
-      users.find((u) => u.email === user?.email) ||
-      users.find((u) => u.role === 'dept_head') || // first dept_head as fallback
+      users.find((u) => u.email === user?.email || u.username === user?.username) ||
+      users.find((u) => u.role === 'dept_head') ||
       null,
     [user]
   )
 
-  const headDepartment = headProfile?.department || user?.department || 'My Department'
+  const headDepartment = headProfile?.department || user?.department || 'Library'
 
-  // ── All items owned by this head ─────────────────────────────────────────
-  const [localItems, setLocalItems] = useState(() =>
-    headProfile
-      ? seedItems.filter((i) => i.postedBy === headProfile.id)
-      : []
-  )
+  // Items for this department head
+  const deptItems = useMemo(() => {
+    return (itemsList || []).filter(
+      (item) =>
+        item.postedBy === headProfile?.id ||
+        item.department?.toLowerCase() === headDepartment.toLowerCase()
+    )
+  }, [itemsList, headProfile, headDepartment])
 
-  // ── Active sidebar section ───────────────────────────────────────────────
   const [activeSection, setActiveSection] = useState('upload') // 'upload' | 'items'
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // ── Upload form state ────────────────────────────────────────────────────
-  const blankForm = {
+  // Upload form state with lazy initializer to satisfy react purity
+  const [form, setForm] = useState(() => ({
     imageUrl: '',
     title: '',
     description: '',
-    locationFound: '',
-    dateFound: new Date().toISOString().split('T')[0],
+    location: '',
+    date: getTodayDateString(),
     category: 'Electronics',
-    type: 'found',
-  }
-  const [form, setForm] = useState(blankForm)
+  }))
+
   const [toast, setToast] = useState(null) // { type: 'success'|'error', message }
 
   const handleChange = (e) => {
@@ -142,95 +134,115 @@ const DeptHeadDashboard = () => {
 
   const showToast = (type, message) => {
     setToast({ type, message })
-    setTimeout(() => setToast(null), 4500)
+    setTimeout(() => setToast(null), 4000)
   }
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const newItem = {
-      id: `ITEM-${Date.now().toString().slice(-5)}`,
-      ...form,
-      status: 'active',
-      postedBy: headProfile?.id || 'USR-002',
+    if (!form.title.trim() || !form.location.trim()) {
+      showToast('error', 'Please fill in all required fields.')
+      return
     }
-    setLocalItems((prev) => [newItem, ...prev])
-    setForm(blankForm)
-    showToast('success', `"${newItem.title}" published to the Student Feed!`)
+
+    const newItem = {
+      id: `ITEM-${Date.now().toString().slice(-4)}`,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      location: form.location.trim(),
+      department: headDepartment,
+      date: form.date || getTodayDateString(),
+      status: 'active',
+      category: form.category || 'Other',
+      imageUrl: form.imageUrl.trim() || null,
+      postedBy: headProfile?.id || 'USR-002',
+      // compatibility
+      foundAt: form.location.trim(),
+      currentPickupBlock: `${headDepartment} Department Office`,
+      dateFound: form.date || getTodayDateString(),
+    }
+
+    addItem(newItem)
+    setForm({
+      imageUrl: '',
+      title: '',
+      description: '',
+      location: '',
+      date: getTodayDateString(),
+      category: 'Electronics',
+    })
+
+    showToast('success', `"${newItem.title}" has been published to the student catalog!`)
     setActiveSection('items')
   }
 
-  // ── Status toggle (active ↔ claimed) ────────────────────────────────────
   const handleStatusToggle = (id) => {
-    setLocalItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status: item.status === 'active' ? 'claimed' : 'active' }
-          : item
-      )
-    )
+    const current = deptItems.find((i) => i.id === id)
+    if (!current) return
+    const nextStatus = current.status === 'active' ? 'claimed' : 'active'
+    updateItemStatus(id, nextStatus)
+    showToast('success', `Item status updated to ${nextStatus}.`)
   }
 
-  // ── Delete ───────────────────────────────────────────────────────────────
   const handleDelete = (id) => {
-    setLocalItems((prev) => prev.filter((item) => item.id !== id))
+    deleteItem(id)
+    showToast('success', 'Item record removed.')
   }
 
   const handleLogout = () => {
     logout()
-    navigate('/login')
+    navigate('/')
   }
 
-  // ── Stats ────────────────────────────────────────────────────────────────
-  const activeCount  = localItems.filter((i) => i.status === 'active').length
-  const claimedCount = localItems.filter((i) => i.status === 'claimed').length
+  // Stats
+  const activeCount = deptItems.filter((i) => i.status === 'active').length
+  const claimedCount = deptItems.filter((i) => i.status === 'claimed').length
+
+  const displayCategories = categories.filter((c) => c !== 'All')
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-brand-ice">
+    <div className="flex min-h-[calc(100vh-4.5rem)] bg-dark-bg text-text-main">
 
       {/* ══════════════════════════════════════════════════════════════════
           SIDEBAR
       ══════════════════════════════════════════════════════════════════ */}
-      {/* Mobile overlay backdrop */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-20 bg-slate-900/30 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 top-16 z-30 flex w-64 flex-col border-r border-brand-silver bg-white shadow-sm transition-transform duration-300 ease-in-out
+        className={`fixed inset-y-0 left-0 top-[4.5rem] z-40 flex w-64 flex-col border-r border-glass-border bg-dark-bg/95 backdrop-blur-xl shadow-xl transition-transform duration-300 ease-in-out
           lg:static lg:translate-x-0 lg:shadow-none lg:transition-none
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        {/* ── Profile block ─────────────────────────────────────────── */}
-        <div className="border-b border-brand-silver p-5">
+        {/* Profile block */}
+        <div className="border-b border-glass-border p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-aubergine text-sm font-bold text-white shadow-sm">
-              {headProfile?.avatarInitials ||
-                (user?.name ? user.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() : 'DH')}
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-glass-surface border border-glass-border text-sm font-bold text-soft-mint shadow-sm">
+              {headProfile?.avatarInitials || 'DH'}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">
+              <p className="truncate text-sm font-bold text-white">
                 {headProfile?.name || user?.name || 'Dept Head'}
               </p>
-              <p className="flex items-center gap-1 truncate text-xs text-slate-500">
-                <Building2 className="h-3 w-3 shrink-0 text-brand-mint" />
+              <p className="flex items-center gap-1 truncate text-xs text-text-muted">
+                <Building2 className="h-3 w-3 shrink-0 text-primary-green" />
                 {headDepartment}
               </p>
             </div>
           </div>
 
-          {/* Role badge */}
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-aubergine/10 px-2.5 py-1 text-[11px] font-semibold text-brand-aubergine">
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary-green/30 bg-primary-green/10 px-2.5 py-1 text-[11px] font-semibold text-soft-mint">
             <ShieldCheck className="h-3 w-3" />
             Dept Head · Tier 2
           </div>
         </div>
 
-        {/* ── Navigation ─────────────────────────────────────────────── */}
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        {/* Navigation */}
+        <nav className="flex-1 space-y-1.5 overflow-y-auto p-4">
+          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-text-muted">
             Management
           </p>
           <NavItem
@@ -241,32 +253,30 @@ const DeptHeadDashboard = () => {
           />
           <NavItem
             icon={ClipboardList}
-            label={`My Items (${localItems.length})`}
+            label={`Department Items (${deptItems.length})`}
             active={activeSection === 'items'}
             onClick={() => { setActiveSection('items'); setSidebarOpen(false) }}
           />
 
-          <div className="my-3 border-t border-brand-silver" />
-          <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-            Quick Links
+          <div className="my-4 border-t border-glass-border" />
+          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-text-muted">
+            Quick Navigation
           </p>
           <Link
-            to="/"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-brand-ice hover:text-brand-dark transition-colors"
+            to="/feed"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-text-muted hover:bg-glass-surface hover:text-white transition-colors"
           >
-            <Eye size={18} className="shrink-0 text-slate-400" />
-            View Student Feed
-            <ExternalLink size={12} className="ml-auto text-slate-300" />
+            <Eye size={18} className="shrink-0 text-soft-mint" />
+            Student View
+            <ExternalLink size={12} className="ml-auto text-text-muted" />
           </Link>
         </nav>
 
-        {/* ── Logout ─────────────────────────────────────────────────── */}
-        <div className="border-t border-brand-silver p-3">
+        {/* Logout */}
+        <div className="border-t border-glass-border p-4">
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-text-muted hover:bg-rose-500/10 hover:text-rose-400 transition-colors cursor-pointer"
           >
             <LogOut size={18} className="shrink-0" />
             Sign Out
@@ -279,32 +289,33 @@ const DeptHeadDashboard = () => {
       ══════════════════════════════════════════════════════════════════ */}
       <div className="flex flex-1 flex-col overflow-hidden">
 
-        {/* ── Top bar (mobile hamburger + page title) ─────────────────── */}
-        <div className="flex items-center gap-3 border-b border-brand-silver bg-white px-4 py-3 lg:hidden">
+        {/* Mobile top bar */}
+        <div className="flex items-center justify-between border-b border-glass-border bg-glass-surface px-4 py-3 lg:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+            className="rounded-xl border border-glass-border p-2 text-text-muted hover:text-white"
             aria-label="Open sidebar"
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-5 w-5" />
           </button>
-          <span className="text-sm font-semibold text-slate-800">
-            {activeSection === 'upload' ? 'Upload New Item' : 'My Posted Items'}
+          <span className="text-sm font-semibold text-white">
+            {activeSection === 'upload' ? 'Upload New Item' : 'Department Items'}
           </span>
+          <div className="w-8" />
         </div>
 
-        {/* ── Toast notification ──────────────────────────────────────── */}
+        {/* Toast notification */}
         {toast && (
           <div
-            className={`mx-4 mt-4 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm
+            className={`mx-4 mt-4 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-md
               ${toast.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-rose-200 bg-rose-50 text-rose-800'}`}
+                ? 'border-primary-green/40 bg-primary-green/15 text-soft-mint'
+                : 'border-rose-400/40 bg-rose-500/15 text-rose-300'}`}
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-primary-green" />
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
             )}
             <span className="flex-1 font-medium">{toast.message}</span>
             <button onClick={() => setToast(null)} aria-label="Dismiss">
@@ -315,65 +326,62 @@ const DeptHeadDashboard = () => {
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
 
-          {/* ── Page header (desktop) ──────────────────────────────────── */}
-          <div className="mb-6 hidden lg:flex lg:items-center lg:justify-between">
+          {/* Desktop header */}
+          <div className="mb-8 hidden lg:flex lg:items-center lg:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-soft-mint mb-1.5">
                 <LayoutDashboard className="h-3.5 w-3.5" />
-                <span>Department Head Portal</span>
+                <span>Department Custodian Portal</span>
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                {activeSection === 'upload' ? 'Upload New Item' : 'My Posted Items'}
+              <h1 className="text-3xl font-bold tracking-tight text-white">
+                {activeSection === 'upload' ? 'Post a Found Item' : 'Department Inventory'}
               </h1>
             </div>
 
             {/* Stats chips */}
             <div className="flex items-center gap-3 text-xs font-semibold">
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
-                <Package className="h-4 w-4 text-slate-400" />
-                <span className="text-slate-500">Total:</span>
-                <span className="text-slate-900">{localItems.length}</span>
+              <div className="flex items-center gap-2 rounded-2xl border border-glass-border bg-glass-surface px-4 py-2.5 shadow-sm">
+                <Package className="h-4 w-4 text-primary-green" />
+                <span className="text-text-muted">Total:</span>
+                <span className="text-white font-bold">{deptItems.length}</span>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3.5 py-2.5 shadow-xs">
-                <Clock className="h-4 w-4 text-emerald-500" />
-                <span className="text-emerald-700">Active: {activeCount}</span>
+              <div className="flex items-center gap-2 rounded-2xl border border-primary-green/30 bg-primary-green/10 px-4 py-2.5 shadow-sm">
+                <Clock className="h-4 w-4 text-primary-green" />
+                <span className="text-soft-mint">Active: {activeCount}</span>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 shadow-xs">
-                <CheckCircle2 className="h-4 w-4 text-slate-400" />
-                <span className="text-slate-600">Claimed: {claimedCount}</span>
+              <div className="flex items-center gap-2 rounded-2xl border border-glass-border bg-glass-surface px-4 py-2.5 shadow-sm">
+                <CheckCircle2 className="h-4 w-4 text-text-muted" />
+                <span className="text-text-muted">Claimed: {claimedCount}</span>
               </div>
             </div>
           </div>
 
-          {/* ╔══════════════════════════════════════════════════════════╗
-              SECTION A: UPLOAD FORM
-          ╚══════════════════════════════════════════════════════════╝ */}
+          {/* SECTION A: UPLOAD FORM */}
           {activeSection === 'upload' && (
             <div className="max-w-2xl">
-              <div className="rounded-2xl border border-brand-silver bg-white shadow-sm overflow-hidden">
+              <div className="glass-card overflow-hidden">
 
-                {/* Card header */}
-                <div className="flex items-center gap-3 border-b border-brand-silver bg-brand-ice/50 px-6 py-4">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-aubergine text-white shadow-sm">
-                    <Upload className="h-4 w-4" />
+                <div className="flex items-center gap-3 border-b border-glass-border p-6 sm:p-8">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-glass-surface border border-glass-border text-primary-green shadow-sm">
+                    <Upload className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900">Post a Found Item</h2>
-                    <p className="text-xs text-slate-500">
-                      Fill in the details below. This item will appear on the public Student Feed.
+                    <h2 className="text-lg font-bold text-white">Log Found Property</h2>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Items submitted here immediately become visible on the public student portal.
                     </p>
                   </div>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5 p-6">
+                <form onSubmit={handleSubmit} className="space-y-6 p-6 sm:p-8">
 
-                  {/* ── Image URL ────────────────────────────── */}
+                  {/* Image URL */}
                   <div>
-                    <label htmlFor="imageUrl" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label htmlFor="imageUrl" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
                       <span className="flex items-center gap-1.5">
-                        <ImageIcon className="h-3.5 w-3.5 text-slate-400" />
+                        <ImageIcon className="h-3.5 w-3.5 text-primary-green" />
                         Image URL
-                        <span className="font-normal text-slate-400">(optional — Unsplash or direct link)</span>
+                        <span className="font-normal text-text-muted">(optional — Unsplash or direct web link)</span>
                       </span>
                     </label>
                     <input
@@ -383,16 +391,16 @@ const DeptHeadDashboard = () => {
                       value={form.imageUrl}
                       onChange={handleChange}
                       placeholder="https://images.unsplash.com/..."
-                      className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
+                      className="w-full rounded-xl border border-glass-border bg-black/40 px-4 py-3 text-sm text-text-main placeholder:text-text-muted outline-none transition focus:border-soft-mint focus:ring-1 focus:ring-soft-mint"
                     />
                     <ImagePreview url={form.imageUrl} />
                   </div>
 
-                  {/* ── Item Name ────────────────────────────── */}
+                  {/* Item Title */}
                   <div>
-                    <label htmlFor="title" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Item Name &amp; Brand
-                      <span className="ml-1 text-rose-500">*</span>
+                    <label htmlFor="title" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
+                      Item Title &amp; Brand
+                      <span className="ml-1 text-primary-green">*</span>
                     </label>
                     <input
                       id="title"
@@ -401,18 +409,18 @@ const DeptHeadDashboard = () => {
                       value={form.title}
                       onChange={handleChange}
                       required
-                      placeholder="e.g. Sony WH-1000XM4 Headphones (Black)"
-                      className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
+                      placeholder="e.g. Apple AirPods Pro (2nd Gen) — White Case"
+                      className="w-full rounded-xl border border-glass-border bg-black/40 px-4 py-3 text-sm text-text-main placeholder:text-text-muted outline-none transition focus:border-soft-mint focus:ring-1 focus:ring-soft-mint"
                     />
                   </div>
 
-                  {/* ── Description ──────────────────────────── */}
+                  {/* Description */}
                   <div>
-                    <label htmlFor="description" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label htmlFor="description" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
                       <span className="flex items-center gap-1.5">
-                        <FileText className="h-3.5 w-3.5 text-slate-400" />
-                        Description &amp; Identifying Marks
-                        <span className="text-rose-500">*</span>
+                        <FileText className="h-3.5 w-3.5 text-primary-green" />
+                        Detailed Description &amp; Distinct Marks
+                        <span className="text-primary-green">*</span>
                       </span>
                     </label>
                     <textarea
@@ -422,42 +430,39 @@ const DeptHeadDashboard = () => {
                       value={form.description}
                       onChange={handleChange}
                       required
-                      placeholder="Describe the item in detail — color, brand markings, serial number, stickers, case type, etc. The more specific, the easier for the owner to identify."
-                      className="w-full resize-none rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
+                      placeholder="Describe the item: color, stickers, engravings, serial number, pouch details..."
+                      className="w-full resize-none rounded-xl border border-glass-border bg-black/40 px-4 py-3 text-sm text-text-main placeholder:text-text-muted outline-none transition focus:border-soft-mint focus:ring-1 focus:ring-soft-mint"
                     />
                   </div>
 
-                  {/* ── Location Found ────────────────────────── */}
+                  {/* Location Found */}
                   <div>
-                    <label htmlFor="locationFound" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label htmlFor="location" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
                       <span className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                        Location Found
-                        <span className="text-rose-500">*</span>
+                        <MapPin className="h-3.5 w-3.5 text-primary-green" />
+                        Where Was It Found?
+                        <span className="text-primary-green">*</span>
                       </span>
                     </label>
                     <input
-                      id="locationFound"
-                      name="locationFound"
+                      id="location"
+                      name="location"
                       type="text"
-                      value={form.locationFound}
+                      value={form.location}
                       onChange={handleChange}
                       required
-                      placeholder="e.g. Library — 2nd Floor, Table 14 near window"
-                      className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
+                      placeholder="e.g. 2nd Floor Study Cubicles near Row D"
+                      className="w-full rounded-xl border border-glass-border bg-black/40 px-4 py-3 text-sm text-text-main placeholder:text-text-muted outline-none transition focus:border-soft-mint focus:ring-1 focus:ring-soft-mint"
                     />
                   </div>
 
-                  {/* ── Department (read-only) + Date row ─────── */}
-                  <div className="grid grid-cols-2 gap-4">
+                  {/* Department & Date */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
                         <span className="flex items-center gap-1.5">
-                          <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                          Department
-                          <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-medium text-slate-500">
-                            Auto-filled
-                          </span>
+                          <Building2 className="h-3.5 w-3.5 text-primary-green" />
+                          Department Custody
                         </span>
                       </label>
                       <input
@@ -465,32 +470,32 @@ const DeptHeadDashboard = () => {
                         value={headDepartment}
                         readOnly
                         tabIndex={-1}
-                        className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-medium text-slate-700 select-none"
+                        className="w-full cursor-not-allowed rounded-xl border border-glass-border bg-glass-surface/50 px-4 py-3 text-sm font-semibold text-soft-mint select-none"
                       />
                     </div>
                     <div>
-                      <label htmlFor="dateFound" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      <label htmlFor="date" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
                         <span className="flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                          <Calendar className="h-3.5 w-3.5 text-primary-green" />
                           Date Found
-                          <span className="text-rose-500">*</span>
+                          <span className="text-primary-green">*</span>
                         </span>
                       </label>
                       <input
-                        id="dateFound"
-                        name="dateFound"
+                        id="date"
+                        name="date"
                         type="date"
-                        value={form.dateFound}
+                        value={form.date}
                         onChange={handleChange}
                         required
-                        className="w-full rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 text-sm text-brand-dark focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
+                        className="w-full rounded-xl border border-glass-border bg-black/40 px-4 py-3 text-sm text-text-main outline-none transition focus:border-soft-mint focus:ring-1 focus:ring-soft-mint"
                       />
                     </div>
                   </div>
 
-                  {/* ── Category ─────────────────────────────── */}
+                  {/* Category */}
                   <div>
-                    <label htmlFor="category" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label htmlFor="category" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-main">
                       Category
                     </label>
                     <div className="relative">
@@ -499,29 +504,38 @@ const DeptHeadDashboard = () => {
                         name="category"
                         value={form.category}
                         onChange={handleChange}
-                        className="w-full appearance-none rounded-xl border border-brand-silver bg-brand-ice/60 px-3.5 py-2.5 pr-10 text-sm text-brand-dark focus:border-brand-mint focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-mint/20 transition-all"
+                        className="w-full appearance-none rounded-xl border border-glass-border bg-black/40 px-4 py-3 pr-10 text-sm text-text-main outline-none transition focus:border-soft-mint focus:ring-1 focus:ring-soft-mint [&>option]:bg-dark-bg [&>option]:text-text-main"
                       >
-                        {CATEGORIES.map((cat) => (
+                        {displayCategories.map((cat) => (
                           <option key={cat} value={cat}>{cat}</option>
                         ))}
                       </select>
-                      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
                     </div>
                   </div>
 
-                  {/* ── Divider + Actions ────────────────────── */}
-                  <div className="border-t border-brand-silver pt-4 flex items-center gap-3">
+                  {/* Submit / Reset Buttons */}
+                  <div className="border-t border-glass-border pt-6 flex items-center gap-3">
                     <button
                       type="submit"
-                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-aubergine px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-dark active:scale-[0.98] transition-all"
+                      className="btn-primary flex-1 py-3 text-sm font-bold"
                     >
                       <Upload className="h-4 w-4" />
-                      Publish to Student Feed
+                      Publish to Student Directory
                     </button>
                     <button
                       type="button"
-                      onClick={() => setForm(blankForm)}
-                      className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+                      onClick={() =>
+                        setForm({
+                          imageUrl: '',
+                          title: '',
+                          description: '',
+                          location: '',
+                          date: getTodayDateString(),
+                          category: 'Electronics',
+                        })
+                      }
+                      className="btn-secondary py-3 px-5 text-sm font-medium"
                     >
                       Reset
                     </button>
@@ -531,138 +545,130 @@ const DeptHeadDashboard = () => {
             </div>
           )}
 
-          {/* ╔══════════════════════════════════════════════════════════╗
-              SECTION B: ITEMS TABLE
-          ╚══════════════════════════════════════════════════════════╝ */}
+          {/* SECTION B: ITEMS TABLE */}
           {activeSection === 'items' && (
-            <div>
-              {/* Section header */}
-              <div className="mb-4 flex items-center justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Items Posted by You
+                  <h2 className="text-xl font-bold text-white">
+                    {headDepartment} Department Inventory
                   </h2>
-                  <p className="text-xs text-slate-500">
-                    Showing items from the <strong>{headDepartment}</strong> department
+                  <p className="text-xs text-text-muted">
+                    Manage active records, claims, and collection verification.
                   </p>
                 </div>
                 <button
                   onClick={() => setActiveSection('upload')}
-                  className="hidden sm:flex items-center gap-1.5 rounded-xl bg-brand-aubergine px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark transition-colors shadow-sm"
+                  className="btn-primary text-xs px-4 py-2"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Post New Item
                 </button>
               </div>
 
-              {localItems.length === 0 ? (
-                /* Empty state */
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
-                    <Package className="h-6 w-6 text-slate-400" />
+              {deptItems.length === 0 ? (
+                <div className="glass-card flex flex-col items-center justify-center border-dashed py-16 text-center">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-glass-surface border border-glass-border text-soft-mint">
+                    <Package className="h-6 w-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-800">No items posted yet</h3>
-                  <p className="mt-1 max-w-xs text-xs text-slate-500 leading-relaxed">
-                    Items you upload will appear here. Use the Upload form to add your first entry.
+                  <h3 className="text-sm font-semibold text-white">No items logged yet</h3>
+                  <p className="mt-1.5 max-w-xs text-xs text-text-muted leading-relaxed">
+                    Items uploaded by your department will be listed here for status verification.
                   </p>
                   <button
                     onClick={() => setActiveSection('upload')}
-                    className="mt-4 rounded-xl bg-brand-aubergine px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark transition-colors"
+                    className="btn-primary mt-4 text-xs px-4 py-2"
                   >
                     Upload First Item
                   </button>
                 </div>
               ) : (
-                /* Data table */
-                <div className="overflow-hidden rounded-2xl border border-brand-silver bg-white shadow-sm">
-                  {/* Table header row */}
-                  <div className="hidden grid-cols-[2fr_1.2fr_1fr_1fr_auto] gap-4 border-b border-brand-silver bg-brand-ice/80 px-5 py-3 text-[11px] font-bold uppercase tracking-widest text-slate-400 sm:grid">
-                    <span>Item</span>
-                    <span>Location</span>
-                    <span>Date</span>
-                    <span>Status</span>
-                    <span>Actions</span>
+                <div className="glass-card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-glass-border bg-glass-surface/50 text-[11px] font-bold uppercase tracking-wider text-soft-mint">
+                          <th className="py-3 px-5">Item</th>
+                          <th className="py-3 px-4 hidden md:table-cell">Found Location</th>
+                          <th className="py-3 px-4 hidden sm:table-cell">Date</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-glass-border">
+                        {deptItems.map((item) => (
+                          <tr key={item.id} className="hover:bg-glass-surface/50 transition-colors">
+                            <td className="py-4 px-5">
+                              <div className="flex items-center gap-3">
+                                {item.imageUrl ? (
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.title}
+                                    className="h-10 w-10 shrink-0 rounded-xl object-cover border border-glass-border"
+                                  />
+                                ) : (
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-glass-surface border border-glass-border text-primary-green">
+                                    <Package className="h-5 w-5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 mb-0.5">
+                                    <span className="font-mono text-[10px] text-text-muted uppercase">
+                                      {item.id}
+                                    </span>
+                                    <span className="rounded-full border border-primary-green/30 bg-primary-green/10 px-2 py-0.5 text-[9px] font-semibold text-soft-mint">
+                                      {item.category}
+                                    </span>
+                                  </div>
+                                  <p className="truncate font-semibold text-white max-w-xs sm:max-w-md">
+                                    {item.title}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4 px-4 text-xs text-text-muted hidden md:table-cell max-w-xs truncate">
+                              {item.location || item.foundAt}
+                            </td>
+                            <td className="py-4 px-4 text-xs text-text-muted hidden sm:table-cell whitespace-nowrap">
+                              {item.date || item.dateFound}
+                            </td>
+                            <td className="py-4 px-4">
+                              <StatusBadge status={item.status} />
+                            </td>
+                            <td className="py-4 px-5 text-right">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  onClick={() => handleStatusToggle(item.id)}
+                                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                                    item.status === 'active'
+                                      ? 'bg-glass-surface border border-glass-border text-soft-mint hover:bg-glass-surface/80'
+                                      : 'bg-primary-green text-black hover:bg-soft-mint'
+                                  }`}
+                                >
+                                  {item.status === 'active' ? 'Mark Claimed' : 'Reactivate'}
+                                </button>
+                                <button
+                                  onClick={() => handleDelete(item.id)}
+                                  title="Delete item"
+                                  className="rounded-xl border border-glass-border p-2 text-text-muted hover:border-rose-400 hover:text-rose-400 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
 
-                  {/* Table rows */}
-                  <ul className="divide-y divide-brand-silver">
-                    {localItems.map((item) => (
-                      <li
-                        key={item.id}
-                        className="grid grid-cols-1 gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 sm:grid-cols-[2fr_1.2fr_1fr_1fr_auto] sm:items-center sm:gap-4"
-                      >
-                        {/* Item title + id + category */}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="font-mono text-[10px] font-medium tracking-widest text-slate-400">
-                              {item.id}
-                            </span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                              {item.category}
-                            </span>
-                          </div>
-                          <p className="truncate text-sm font-semibold text-slate-900" title={item.title}>
-                            {item.title}
-                          </p>
-                          {/* Show on mobile only */}
-                          <p className="mt-1 truncate text-xs text-slate-500 sm:hidden">
-                            {item.locationFound}
-                          </p>
-                        </div>
-
-                        {/* Location */}
-                        <p className="hidden truncate text-xs text-slate-600 sm:block" title={item.locationFound}>
-                          {item.locationFound}
-                        </p>
-
-                        {/* Date */}
-                        <p className="hidden text-xs text-slate-600 sm:block">
-                          {new Date(item.dateFound).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </p>
-
-                        {/* Status */}
-                        <div className="flex items-center sm:block">
-                          <StatusBadge status={item.status} />
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleStatusToggle(item.id)}
-                            title={item.status === 'active' ? 'Mark as Claimed' : 'Reopen as Active'}
-                            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all
-                              ${item.status === 'active'
-                                ? 'bg-brand-aubergine text-white hover:bg-brand-dark'
-                                : 'border border-brand-silver bg-white text-slate-600 hover:bg-brand-ice'}`}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                            <span className="hidden sm:inline">
-                              {item.status === 'active' ? 'Mark Claimed' : 'Reopen'}
-                            </span>
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            title="Delete record"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {/* Table footer */}
-                  <div className="flex items-center justify-between border-t border-brand-silver bg-brand-ice/50 px-5 py-3 text-xs text-slate-500">
+                  <div className="flex items-center justify-between border-t border-glass-border px-5 py-3 text-xs text-text-muted">
                     <span>
-                      {localItems.length} item{localItems.length !== 1 ? 's' : ''} total
-                      · {activeCount} active · {claimedCount} claimed
+                      {deptItems.length} record{deptItems.length !== 1 ? 's' : ''} in {headDepartment}
                     </span>
-                    <span className="font-mono text-slate-400">{headDepartment} Dept</span>
+                    <span className="font-mono text-soft-mint">
+                      Active: {activeCount} · Claimed: {claimedCount}
+                    </span>
                   </div>
                 </div>
               )}
