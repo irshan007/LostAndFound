@@ -4,7 +4,7 @@ import { query } from '../config/db.js'
 
 /**
  * POST /api/auth/login
- * Validates credentials against PostgreSQL users table, compares password hashes with bcrypt,
+ * Validates credentials against MySQL users table, compares password hashes with bcrypt,
  * and returns a signed JWT token along with user role and department info.
  */
 export const login = async (req, res) => {
@@ -23,9 +23,9 @@ export const login = async (req, res) => {
     const result = await query(
       `SELECT id, username, name, email, password, role, department, staff_id, phone, avatar_initials
        FROM users
-       WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1)
+       WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
        LIMIT 1`,
-      [loginIdentifier]
+      [loginIdentifier, loginIdentifier]
     )
 
     if (result.rows.length === 0) {
@@ -108,7 +108,7 @@ export const getMe = async (req, res) => {
     const result = await query(
       `SELECT id, username, name, email, role, department, staff_id, phone, avatar_initials, created_at
        FROM users
-       WHERE id = $1`,
+       WHERE id = ?`,
       [req.user.id]
     )
 

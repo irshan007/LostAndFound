@@ -49,7 +49,7 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({
     status: 'healthy',
     service: 'Campus Lost & Found REST API',
-    database: 'PostgreSQL',
+    database: 'MySQL',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
   })

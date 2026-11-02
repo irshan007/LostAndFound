@@ -1,7 +1,7 @@
 {
   "name": "lostandfound-server",
   "version": "1.0.0",
-  "description": "Robust Express & PostgreSQL REST API for Campus Lost & Found",
+  "description": "Robust Express & MySQL REST API for Campus Lost & Found",
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -9,7 +9,12 @@
     "dev": "node --watch server.js",
     "init-db": "node db/init.js"
   },
-  "keywords": ["lost-and-found", "express", "postgresql", "rest-api"],
+  "keywords": [
+    "lost-and-found",
+    "express",
+    "mysql",
+    "rest-api"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
@@ -18,6 +23,6 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "pg": "^8.13.3"
+    "mysql2": "^3.24.6"
   }
 }

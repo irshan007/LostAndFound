@@ -1,13 +1,13 @@
 # Campus Lost & Found — Backend REST API
 
-A secure Node.js + Express REST API backed by a PostgreSQL database for the Campus Lost & Found system. Features JWT-based role authentication, role-based access control (RBAC), and full CRUD functionality.
+A secure Node.js + Express REST API backed by a MySQL database for the Campus Lost & Found system. Features JWT-based role authentication, role-based access control (RBAC), and full CRUD functionality.
 
 ---
 
 ## 🛠️ Tech Stack & Architecture
 
 - **Runtime & Framework**: Node.js (ES Modules) & Express.js
-- **Database**: PostgreSQL (via `pg` connection pool)
+- **Database**: MySQL (via `mysql2/promise` connection pool)
 - **Security & Cryptography**: `bcryptjs` password hashing & `jsonwebtoken` (JWT)
 - **Cross-Origin**: `cors` configured for frontend client
 - **Environment Management**: `dotenv`
@@ -29,11 +29,11 @@ Default `.env` configuration:
 PORT=5000
 NODE_ENV=development
 
-# PostgreSQL Database Configuration
+# MySQL Database Configuration
 DB_HOST=localhost
-DB_PORT=5432
+DB_PORT=3306
 DB_NAME=lostandfound
-DB_USER=postgres
+DB_USER=root
 DB_PASSWORD=root
 
 # JWT Authentication
@@ -46,16 +46,17 @@ CLIENT_URL=http://localhost:5173
 
 ### 2. Database Migration & Seeding
 
-Ensure your PostgreSQL service is running and execute:
+Ensure your MySQL service is running (e.g. MySQL Server, XAMPP, WAMP, or Docker) and execute:
 
 ```bash
 npm run init-db
 ```
 
-This automatically provisions:
-1. `departments` table (with 8 campus departments)
-2. `users` table (with demo accounts for `super_admin`, `dept_head`, and `student`)
-3. `items` table (with verified initial lost & found items)
+This automatically:
+1. Creates the `lostandfound` database if it doesn't already exist.
+2. Provisions the `departments` table (with 8 campus departments).
+3. Provisions the `users` table (with demo accounts for `super_admin`, `dept_head`, and `student`).
+4. Provisions the `items` table (with initial lost & found listings).
 
 ### 3. Start the Server
 
@@ -79,7 +80,7 @@ Server will boot on **http://localhost:5000**.
 ### Authentication (`/api/auth`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Public | Validates credentials against PostgreSQL, returns signed JWT token and user info |
+| `POST` | `/api/auth/login` | Public | Validates credentials against MySQL, returns signed JWT token and user info |
 | `GET` | `/api/auth/me` | Protected | Returns profile for the currently authenticated user |
 
 #### Sample Login Request:
@@ -111,6 +112,18 @@ Server will boot on **http://localhost:5000**.
 
 ---
 
+## 🔑 Demo Login Accounts
+
+| Username | Password | Role | Department | Access Level |
+| :--- | :--- | :--- | :--- | :--- |
+| `super` | `123` | `super_admin` | Central Administration | Full CRUD, Department Heads & Student User Management |
+| `library_head` | `123` | `dept_head` | Library | Department items management & Department student creation |
+| `cse_head` | `123` | `dept_head` | CSE | Department items management & Department student creation |
+| `mech_head` | `123` | `dept_head` | Mechanical | Department items management & Department student creation |
+| `student` | `123` | `student` | CSE | Read-only item directory & claims assistance |
+
+---
+
 ### Items Management (`/api/items`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
@@ -128,7 +141,7 @@ Server will boot on **http://localhost:5000**.
   "location": "CSE Block — Lab 3",
   "department": "CSE",
   "category": "Electronics",
-  "imageUrl": "https://images.unsplash.com/..."
+  "imageUrl": "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop"
 }
 ```
 
@@ -139,21 +152,10 @@ Server will boot on **http://localhost:5000**.
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/admin/users` | `super_admin`, `dept_head` | Provision a new user account with bcrypt password hashing |
 | `GET` | `/api/admin/users` | `super_admin`, `dept_head` | List users (excluding password hashes) with optional `?role=` filter |
+| `DELETE` | `/api/admin/users/:id` | `super_admin` | Delete a department head or user |
 | `GET` | `/api/admin/departments` | Public | List all registered campus departments |
 
 #### Role Hierarchy:
 - **Super Admins (`super_admin`)**: Can provision `dept_head` or `student` accounts.
 - **Department Heads (`dept_head`)**: Can provision `student` accounts in their department.
 - **Students (`student`)**: Read-only directory access; blocked from mutation endpoints (`403 Forbidden`).
-
----
-
-## 🔑 Demo Accounts
-
-| Username | Password | Role | Department |
-| :--- | :--- | :--- | :--- |
-| `super` | `123` | `super_admin` | Central Administration |
-| `library_head` | `123` | `dept_head` | Library |
-| `cse_head` | `123` | `dept_head` | CSE |
-| `mech_head` | `123` | `dept_head` | Mechanical |
-| `student` | `123` | `student` | CSE |

@@ -1,29 +1,48 @@
-import pg from 'pg'
+import mysql from 'mysql2/promise'
 import dotenv from 'dotenv'
 
 dotenv.config()
 
-const { Pool } = pg
-
-const pool = new Pool({
+const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
-  port: parseInt(process.env.DB_PORT || '5432', 10),
+  port: parseInt(process.env.DB_PORT || '3306', 10),
   database: process.env.DB_NAME || 'lostandfound',
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'root',
-  max: 20, // max connection pool size
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : 'root',
+  waitForConnections: true,
+  connectionLimit: 20,
+  queueLimit: 0,
+  dateStrings: true,
 })
 
-pool.on('connect', () => {
-  // connection established
-})
+/**
+ * Executes a SQL query with support for both MySQL '?' and PostgreSQL '$1, $2...' parameter styles.
+ * Returns an object with `{ rows, fields, insertId, affectedRows, raw }` to remain 100% compatible
+ * with callers expecting a PostgreSQL-like `{ rows }` result.
+ */
+export const query = async (sql, params = []) => {
+  let formattedSql = sql
+  let formattedParams = params
 
-pool.on('error', (err) => {
-  console.error('Unexpected error on idle PostgreSQL client:', err)
-})
+  if (/\$\d+/.test(sql) && Array.isArray(params)) {
+    const newParams = []
+    formattedSql = sql.replace(/\$(\d+)/g, (_, indexStr) => {
+      const idx = parseInt(indexStr, 10) - 1
+      newParams.push(params[idx])
+      return '?'
+    })
+    formattedParams = newParams
+  }
 
-export const query = (text, params) => pool.query(text, params)
+  const [rows, fields] = await pool.query(formattedSql, formattedParams)
+
+  return {
+    rows: Array.isArray(rows) ? rows : [],
+    fields,
+    insertId: rows && typeof rows === 'object' ? rows.insertId : undefined,
+    affectedRows: rows && typeof rows === 'object' ? rows.affectedRows : undefined,
+    raw: rows,
+  }
+}
 
 export default pool

@@ -64,7 +64,7 @@ export const createUser = async (req, res) => {
 
     // Check for username/email duplication
     const duplicateCheck = await query(
-      'SELECT id, username, email FROM users WHERE LOWER(username) = $1 OR LOWER(email) = $2',
+      'SELECT id, username, email FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1',
       [cleanUsername, cleanEmail]
     )
 
@@ -90,21 +90,10 @@ export const createUser = async (req, res) => {
 
     const insertSql = `
       INSERT INTO users (id, username, name, email, password, role, department, staff_id, phone, avatar_initials)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      RETURNING
-        id,
-        username,
-        name,
-        email,
-        role,
-        department,
-        staff_id AS "staffId",
-        phone,
-        avatar_initials AS "avatarInitials",
-        created_at AS "createdAt"
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `
 
-    const result = await query(insertSql, [
+    await query(insertSql, [
       newId,
       cleanUsername,
       name.trim(),
@@ -116,6 +105,25 @@ export const createUser = async (req, res) => {
       phone || null,
       initials,
     ])
+
+    const fetchSql = `
+      SELECT
+        id,
+        username,
+        name,
+        email,
+        role,
+        department,
+        staff_id AS staffId,
+        phone,
+        avatar_initials AS avatarInitials,
+        created_at AS createdAt
+      FROM users
+      WHERE id = ?
+      LIMIT 1
+    `
+
+    const result = await query(fetchSql, [newId])
 
     return res.status(201).json({
       success: true,
@@ -149,7 +157,7 @@ export const deleteUser = async (req, res) => {
     }
 
     // Check if user exists
-    const userCheck = await query('SELECT id, username, name, role FROM users WHERE id = $1', [id])
+    const userCheck = await query('SELECT id, username, name, role FROM users WHERE id = ? LIMIT 1', [id])
     if (userCheck.rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -160,7 +168,7 @@ export const deleteUser = async (req, res) => {
     const targetUser = userCheck.rows[0]
 
     // Perform deletion
-    await query('DELETE FROM users WHERE id = $1', [id])
+    await query('DELETE FROM users WHERE id = ?', [id])
 
     return res.status(200).json({
       success: true,
@@ -191,13 +199,13 @@ export const getUsers = async (req, res) => {
       let normRole = role.toLowerCase()
       if (normRole === 'depthead') normRole = 'dept_head'
       if (normRole === 'superadmin') normRole = 'super_admin'
+      conditions.push('role = ?')
       values.push(normRole)
-      conditions.push(`role = $${values.length}`)
     }
 
     if (department && department !== 'All Departments') {
+      conditions.push('LOWER(department) = ?')
       values.push(department.trim().toLowerCase())
-      conditions.push(`LOWER(department) = $${values.length}`)
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
@@ -210,10 +218,10 @@ export const getUsers = async (req, res) => {
         email,
         role,
         department,
-        staff_id AS "staffId",
+        staff_id AS staffId,
         phone,
-        avatar_initials AS "avatarInitials",
-        created_at AS "createdAt"
+        avatar_initials AS avatarInitials,
+        created_at AS createdAt
       FROM users
       ${whereClause}
       ORDER BY created_at ASC
