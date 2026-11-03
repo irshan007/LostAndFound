@@ -1,33 +1,40 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, ChevronDown, ShieldCheck, X } from 'lucide-react'
+import { Search, ChevronDown, ShieldCheck, X, AlertCircle } from 'lucide-react'
 import ItemCard from '../components/ItemCard'
 import ItemDetailModal from '../components/ItemDetailModal'
-import { items as seedItems, departments } from '../data/dummyData'
-import { useAuth } from '../context/useAuth'
+import { itemsApi } from '../services/api'
+import { departments } from '../data/dummyData'
 
-/**
- * StudentFeed — Public / Student catalog page.
- *
- * Features:
- *  - Hero header with verified campus stats
- *  - Search bar (searches title, description, location, department)
- *  - Department filter dropdown
- *  - Status toggle (All / Available / Claimed)
- *  - Responsive 3-column item grid using ItemCard
- *  - ItemDetailModal on card click
- */
 const StudentFeed = () => {
-  const { itemsList } = useAuth()
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState('All Departments')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'active' | 'claimed'
   const [selectedItem, setSelectedItem] = useState(null)
 
-  const allItems = itemsList && itemsList.length > 0 ? itemsList : seedItems
+  // Fetch live items from MySQL backend via Express REST API
+  useEffect(() => {
+    const fetchItems = async () => {
+      try {
+        setLoading(true)
+        setError('')
+        const res = await itemsApi.getItems()
+        setItems(res.data || [])
+      } catch (err) {
+        setError(err.message || 'Failed to load lost items from the server.')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchItems()
+  }, [])
 
   const filtered = useMemo(() => {
-    return allItems.filter((item) => {
+    return items.filter((item) => {
       const q = search.trim().toLowerCase()
       const title = (item.title || '').toLowerCase()
       const description = (item.description || '').toLowerCase()
@@ -51,9 +58,9 @@ const StudentFeed = () => {
 
       return matchesSearch && matchesDept && matchesStatus
     })
-  }, [allItems, search, department, statusFilter])
+  }, [items, search, department, statusFilter])
 
-  const totalActive = allItems.filter((i) => i.status === 'active').length
+  const totalActive = items.filter((i) => i.status === 'active').length
 
   return (
     <>
@@ -113,7 +120,7 @@ const StudentFeed = () => {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-soft-mint opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-primary-green" />
                   </span>
-                  <span className="text-xs font-medium text-white">Live Student Feed</span>
+                  <span className="text-xs font-medium text-white">MySQL Live Feed</span>
                 </div>
 
                 <div className="glass-card absolute -bottom-1 left-4 flex items-center gap-3 p-4 sm:left-8">
@@ -206,11 +213,19 @@ const StudentFeed = () => {
         ════════════════════════════════════════════════════════════ */}
         <main id="items" className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
 
+          {/* Error Banner if API fails */}
+          {error && (
+            <div className="mb-6 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+              <span>{error}</span>
+            </div>
+          )}
+
           {/* Result count + reset */}
           <div className="mb-6 flex items-center justify-between text-xs text-text-muted">
             <span>
               Showing <strong className="text-white">{filtered.length}</strong> of{' '}
-              <strong className="text-white">{allItems.length}</strong> items
+              <strong className="text-white">{items.length}</strong> items from database
             </span>
             {(search || department !== 'All Departments' || statusFilter !== 'all') && (
               <button
@@ -228,7 +243,11 @@ const StudentFeed = () => {
           </div>
 
           {/* Grid */}
-          {filtered.length > 0 ? (
+          {loading ? (
+            <div className="py-20 text-center text-text-muted animate-pulse">
+              Loading live lost items from MySQL database...
+            </div>
+          ) : filtered.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((item) => (
                 <ItemCard
@@ -264,7 +283,7 @@ const StudentFeed = () => {
 
         {/* Footer */}
         <footer className="mt-8 border-t border-glass-border bg-transparent py-6 text-center text-xs text-text-muted">
-          Campus Lost &amp; Found · Student Recovery Directory · Managed by Department Custodians
+          Campus Lost &amp; Found · Student Recovery Directory · Powered by MySQL &amp; Express
         </footer>
       </div>
     </>

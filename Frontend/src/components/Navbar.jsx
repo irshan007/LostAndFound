@@ -10,12 +10,20 @@ import {
   Lock,
 } from 'lucide-react'
 
+const normalizeRole = (role) => {
+  if (!role) return ''
+  const r = role.toLowerCase().trim()
+  if (r === 'superadmin') return 'super_admin'
+  if (r === 'depthead') return 'dept_head'
+  return r
+}
+
 export const Navbar = () => {
   const { currentUser, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const isAuthenticated = Boolean(currentUser)
-  const role = currentUser?.role
+  const role = normalizeRole(currentUser?.role)
 
   const handleLogout = () => {
     logout()
@@ -34,8 +42,8 @@ export const Navbar = () => {
       : '/'
 
   const getRoleDisplayName = () => {
-    if (role === 'super_admin' || role === 'superadmin') return 'Super Admin'
-    if (role === 'dept_head' || role === 'depthead') return 'Dept Head'
+    if (role === 'super_admin') return 'Super Admin'
+    if (role === 'dept_head') return 'Dept Head'
     if (role === 'student') return 'Student'
     return 'Guest'
   }
@@ -78,7 +86,7 @@ export const Navbar = () => {
             CENTER — Nav links
         ══════════════════════════════ */}
         <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
-          {/* Student Feed — shown when authenticated as student */}
+          {/* Student view-only recovery feed */}
           {isAuthenticated && role === 'student' && (
             <NavLink to="/feed" active={isActive('/feed')}>
               <Search className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -86,20 +94,36 @@ export const Navbar = () => {
             </NavLink>
           )}
 
-          {/* Dept Head — shown when authenticated as dept_head */}
-          {isAuthenticated && (role === 'dept_head' || role === 'depthead') && (
-            <NavLink to="/admin/dashboard" active={isActive('/admin/dashboard')}>
-              <Building2 className="h-3.5 w-3.5" strokeWidth={2.2} />
-              Dept Head
-            </NavLink>
+          {/* Dept Head — department item management */}
+          {isAuthenticated && role === 'dept_head' && (
+            <>
+              <NavLink to="/admin/dashboard" active={isActive('/admin/dashboard')}>
+                <Building2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                Department Hub
+              </NavLink>
+              <NavLink to="/feed" active={isActive('/feed')}>
+                <Search className="h-3.5 w-3.5" strokeWidth={2.2} />
+                Catalog Preview
+              </NavLink>
+            </>
           )}
 
-          {/* Super Admin — shown when authenticated as super_admin */}
-          {isAuthenticated && (role === 'super_admin' || role === 'superadmin') && (
-            <NavLink to="/superadmin/dashboard" active={isActive('/superadmin/dashboard')}>
-              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
-              Admin
-            </NavLink>
+          {/* Super Admin — system oversight & account provisioning */}
+          {isAuthenticated && role === 'super_admin' && (
+            <>
+              <NavLink to="/superadmin/dashboard" active={isActive('/superadmin/dashboard')}>
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
+                Admin Console
+              </NavLink>
+              <NavLink to="/admin/dashboard" active={isActive('/admin/dashboard')}>
+                <Building2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                Department View
+              </NavLink>
+              <NavLink to="/feed" active={isActive('/feed')}>
+                <Search className="h-3.5 w-3.5" strokeWidth={2.2} />
+                Catalog Preview
+              </NavLink>
+            </>
           )}
         </nav>
 
@@ -116,8 +140,8 @@ export const Navbar = () => {
                   {getRoleDisplayName()}
                 </span>
                 {currentUser?.name && (
-                  <span className="text-[11px] text-text-muted truncate max-w-[90px]">
-                    · {currentUser.name.split(' ')[0]}
+                  <span className="text-[11px] text-text-muted truncate max-w-[120px]">
+                    · {currentUser.name}
                   </span>
                 )}
               </div>
@@ -163,7 +187,6 @@ const NavLink = ({ to, active, children }) => (
       }`}
   >
     {children}
-    {/* Mint underline indicator for active link */}
     {active && (
       <span className="absolute bottom-0.5 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-primary-green" />
     )}

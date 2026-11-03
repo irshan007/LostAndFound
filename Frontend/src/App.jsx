@@ -21,27 +21,27 @@ const AppRoutes = () => {
           <Route path="/" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Student Feed — Protected exclusively for authenticated students */}
+          {/* Recovery Feed — Accessible to students (primary view) and staff */}
           <Route
             path="/feed"
             element={
-              <ProtectedRoute allowedRoles={['student']}>
+              <ProtectedRoute allowedRoles={['student', 'dept_head', 'super_admin']}>
                 <StudentFeed />
               </ProtectedRoute>
             }
           />
 
-          {/* Department Head Dashboard */}
+          {/* Department Head Dashboard — Item creation, status toggles, dept management */}
           <Route
             path="/admin/dashboard"
             element={
-              <ProtectedRoute allowedRoles={['dept_head']}>
+              <ProtectedRoute allowedRoles={['dept_head', 'super_admin']}>
                 <DeptHeadDashboard />
               </ProtectedRoute>
             }
           />
 
-          {/* Super Admin Dashboard */}
+          {/* Super Admin Dashboard — System oversight & account provisioning */}
           <Route
             path="/superadmin/dashboard"
             element={

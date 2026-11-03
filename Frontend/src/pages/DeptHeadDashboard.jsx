@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import { itemsApi } from '../services/api'
 import {
   Upload,
   LayoutDashboard,
@@ -23,7 +24,7 @@ import {
   Eye,
   Menu,
 } from 'lucide-react'
-import { users, categories } from '../data/dummyData'
+import { categories } from '../data/dummyData'
 
 // Helper for pure default date string
 const getTodayDateString = () => {
@@ -89,33 +90,40 @@ const ImagePreview = ({ url }) => {
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════════
 export const DeptHeadDashboard = () => {
-  const { user, logout, itemsList, addItem, updateItemStatus, deleteItem } = useAuth()
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
 
-  // Resolve the logged-in head's profile from dummyData.users or user state
-  const headProfile = useMemo(
-    () =>
-      users.find((u) => u.email === user?.email || u.username === user?.username) ||
-      users.find((u) => u.role === 'dept_head') ||
-      null,
-    [user]
-  )
+  const headDepartment = user?.department || 'Library'
 
-  const headDepartment = headProfile?.department || user?.department || 'Library'
-
-  // Items for this department head
-  const deptItems = useMemo(() => {
-    return (itemsList || []).filter(
-      (item) =>
-        item.postedBy === headProfile?.id ||
-        item.department?.toLowerCase() === headDepartment.toLowerCase()
-    )
-  }, [itemsList, headProfile, headDepartment])
-
+  // State for live items from MySQL backend
+  const [deptItems, setDeptItems] = useState([])
+  const [loading, setLoading] = useState(true)
   const [activeSection, setActiveSection] = useState('upload') // 'upload' | 'items'
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // Upload form state with lazy initializer to satisfy react purity
+  // Fetch items filtered by this department from backend
+  const fetchDeptItems = async () => {
+    try {
+      setLoading(true)
+      const res = await itemsApi.getItems()
+      const allItems = res.data || []
+      // Filter items belonging to this department
+      const filtered = allItems.filter(
+        (item) => (item.department || '').toLowerCase() === headDepartment.toLowerCase()
+      )
+      setDeptItems(filtered)
+    } catch (err) {
+      showToast('error', 'Failed to load department items from database.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchDeptItems()
+  }, [headDepartment])
+
+  // Upload form state
   const [form, setForm] = useState(() => ({
     imageUrl: '',
     title: '',
@@ -137,55 +145,67 @@ export const DeptHeadDashboard = () => {
     setTimeout(() => setToast(null), 4000)
   }
 
-  const handleSubmit = (e) => {
+  // Handle posting new item to MySQL backend
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.title.trim() || !form.location.trim()) {
       showToast('error', 'Please fill in all required fields.')
       return
     }
 
-    const newItem = {
-      id: `ITEM-${Date.now().toString().slice(-4)}`,
-      title: form.title.trim(),
-      description: form.description.trim(),
-      location: form.location.trim(),
-      department: headDepartment,
-      date: form.date || getTodayDateString(),
-      status: 'active',
-      category: form.category || 'Other',
-      imageUrl: form.imageUrl.trim() || null,
-      postedBy: headProfile?.id || 'USR-002',
-      // compatibility
-      foundAt: form.location.trim(),
-      currentPickupBlock: `${headDepartment} Department Office`,
-      dateFound: form.date || getTodayDateString(),
+    try {
+      const newItemData = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        location: form.location.trim(),
+        department: headDepartment,
+        date: form.date || getTodayDateString(),
+        category: form.category || 'Other',
+        imageUrl: form.imageUrl.trim() || null,
+      }
+
+      await itemsApi.createItem(newItemData)
+
+      setForm({
+        imageUrl: '',
+        title: '',
+        description: '',
+        location: '',
+        date: getTodayDateString(),
+        category: 'Electronics',
+      })
+
+      showToast('success', `"${newItemData.title}" has been published to the student catalog!`)
+      fetchDeptItems() // Refresh list from MySQL
+      setActiveSection('items')
+    } catch (err) {
+      showToast('error', err.message || 'Failed to publish item to database.')
     }
-
-    addItem(newItem)
-    setForm({
-      imageUrl: '',
-      title: '',
-      description: '',
-      location: '',
-      date: getTodayDateString(),
-      category: 'Electronics',
-    })
-
-    showToast('success', `"${newItem.title}" has been published to the student catalog!`)
-    setActiveSection('items')
   }
 
-  const handleStatusToggle = (id) => {
-    const current = deptItems.find((i) => i.id === id)
-    if (!current) return
-    const nextStatus = current.status === 'active' ? 'claimed' : 'active'
-    updateItemStatus(id, nextStatus)
-    showToast('success', `Item status updated to ${nextStatus}.`)
+  // Handle status toggle (active <-> claimed)
+  const handleStatusToggle = async (id) => {
+    try {
+      await itemsApi.toggleItemStatus(id)
+      showToast('success', 'Item status updated successfully.')
+      fetchDeptItems()
+    } catch (err) {
+      showToast('error', 'Failed to update item status.')
+    }
   }
 
-  const handleDelete = (id) => {
-    deleteItem(id)
-    showToast('success', 'Item record removed.')
+  // Handle deleting an item record
+  const handleDelete = async (id) => {
+    const confirmed = window.confirm('Are you sure you want to delete this item record?')
+    if (!confirmed) return
+
+    try {
+      await itemsApi.deleteItem(id)
+      showToast('success', 'Item record removed.')
+      setDeptItems((prev) => prev.filter((item) => item.id !== id))
+    } catch (err) {
+      showToast('error', 'Failed to delete item record.')
+    }
   }
 
   const handleLogout = () => {
@@ -221,11 +241,11 @@ export const DeptHeadDashboard = () => {
         <div className="border-b border-glass-border p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-glass-surface border border-glass-border text-sm font-bold text-soft-mint shadow-sm">
-              {headProfile?.avatarInitials || 'DH'}
+              {user?.name?.substring(0, 2).toUpperCase() || 'DH'}
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-white">
-                {headProfile?.name || user?.name || 'Dept Head'}
+                {user?.name || 'Dept Head'}
               </p>
               <p className="flex items-center gap-1 truncate text-xs text-text-muted">
                 <Building2 className="h-3 w-3 shrink-0 text-primary-green" />
@@ -236,7 +256,7 @@ export const DeptHeadDashboard = () => {
 
           <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary-green/30 bg-primary-green/10 px-2.5 py-1 text-[11px] font-semibold text-soft-mint">
             <ShieldCheck className="h-3 w-3" />
-            Dept Head · Tier 2
+            Dept Head · MySQL Linked
           </div>
         </div>
 
@@ -368,7 +388,7 @@ export const DeptHeadDashboard = () => {
                   <div>
                     <h2 className="text-lg font-bold text-white">Log Found Property</h2>
                     <p className="text-xs text-text-muted mt-0.5">
-                      Items submitted here immediately become visible on the public student portal.
+                      Items submitted here immediately sync to MySQL and become visible on the public student portal.
                     </p>
                   </div>
                 </div>
@@ -554,7 +574,7 @@ export const DeptHeadDashboard = () => {
                     {headDepartment} Department Inventory
                   </h2>
                   <p className="text-xs text-text-muted">
-                    Manage active records, claims, and collection verification.
+                    Manage active records, claims, and collection verification synced from MySQL.
                   </p>
                 </div>
                 <button
@@ -566,7 +586,11 @@ export const DeptHeadDashboard = () => {
                 </button>
               </div>
 
-              {deptItems.length === 0 ? (
+              {loading ? (
+                <div className="glass-card py-16 text-center text-text-muted animate-pulse">
+                  Loading department inventory from MySQL...
+                </div>
+              ) : deptItems.length === 0 ? (
                 <div className="glass-card flex flex-col items-center justify-center border-dashed py-16 text-center">
                   <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-glass-surface border border-glass-border text-soft-mint">
                     <Package className="h-6 w-6" />
@@ -627,10 +651,10 @@ export const DeptHeadDashboard = () => {
                               </div>
                             </td>
                             <td className="py-4 px-4 text-xs text-text-muted hidden md:table-cell max-w-xs truncate">
-                              {item.location || item.foundAt}
+                              {item.location}
                             </td>
                             <td className="py-4 px-4 text-xs text-text-muted hidden sm:table-cell whitespace-nowrap">
-                              {item.date || item.dateFound}
+                              {item.date}
                             </td>
                             <td className="py-4 px-4">
                               <StatusBadge status={item.status} />

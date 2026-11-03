@@ -44,19 +44,20 @@ JWT_EXPIRES_IN=24h
 CLIENT_URL=http://localhost:5173
 ```
 
-### 2. Database Migration & Seeding
+### 2. Database Management Commands
 
-Ensure your MySQL service is running (e.g. MySQL Server, XAMPP, WAMP, or Docker) and execute:
+Ensure your MySQL service is running (e.g. MySQL Server, XAMPP, WAMP, or Docker) and use:
 
 ```bash
+# Provision clean database & tables (no dummy data)
 npm run init-db
-```
 
-This automatically:
-1. Creates the `lostandfound` database if it doesn't already exist.
-2. Provisions the `departments` table (with 8 campus departments).
-3. Provisions the `users` table (with demo accounts for `super_admin`, `dept_head`, and `student`).
-4. Provisions the `items` table (with initial lost & found listings).
+# Wipe/clear all tables (items, users, departments)
+npm run clear-db
+
+# (Optional) Seed sample mock data if ever needed
+npm run seed-db
+```
 
 ### 3. Start the Server
 
@@ -83,45 +84,6 @@ Server will boot on **http://localhost:5000**.
 | `POST` | `/api/auth/login` | Public | Validates credentials against MySQL, returns signed JWT token and user info |
 | `GET` | `/api/auth/me` | Protected | Returns profile for the currently authenticated user |
 
-#### Sample Login Request:
-```json
-{
-  "username": "cse_head",
-  "password": "123"
-}
-```
-
-#### Sample Login Response:
-```json
-{
-  "success": true,
-  "message": "Login successful.",
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6...",
-  "user": {
-    "id": "USR-003",
-    "username": "cse_head",
-    "name": "Rajan Pillai",
-    "email": "rajan.p@campus.edu",
-    "role": "dept_head",
-    "department": "CSE",
-    "staffId": "CSE-2207",
-    "avatarInitials": "RP"
-  }
-}
-```
-
----
-
-## 🔑 Demo Login Accounts
-
-| Username | Password | Role | Department | Access Level |
-| :--- | :--- | :--- | :--- | :--- |
-| `super` | `123` | `super_admin` | Central Administration | Full CRUD, Department Heads & Student User Management |
-| `library_head` | `123` | `dept_head` | Library | Department items management & Department student creation |
-| `cse_head` | `123` | `dept_head` | CSE | Department items management & Department student creation |
-| `mech_head` | `123` | `dept_head` | Mechanical | Department items management & Department student creation |
-| `student` | `123` | `student` | CSE | Read-only item directory & claims assistance |
-
 ---
 
 ### Items Management (`/api/items`)
@@ -132,18 +94,6 @@ Server will boot on **http://localhost:5000**.
 | `POST` | `/api/items` | `dept_head`, `super_admin` | Create a new lost/found item listing |
 | `PUT` | `/api/items/:id/status` | `dept_head`, `super_admin` | Toggle item status between `'active'` and `'claimed'` |
 | `DELETE` | `/api/items/:id` | `dept_head`, `super_admin` | Remove an item listing |
-
-#### Sample Item Creation:
-```json
-{
-  "title": "Dell 65W USB-C Laptop Charger",
-  "description": "Found plugged into power strip in lab 3",
-  "location": "CSE Block — Lab 3",
-  "department": "CSE",
-  "category": "Electronics",
-  "imageUrl": "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop"
-}
-```
 
 ---
 

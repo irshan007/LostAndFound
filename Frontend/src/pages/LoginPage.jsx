@@ -7,6 +7,7 @@ export const LoginPage = () => {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
   const { login, currentUser } = useAuth()
   const navigate = useNavigate()
 
@@ -22,35 +23,39 @@ export const LoginPage = () => {
     }
   }, [currentUser, navigate])
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+    setIsLoading(true)
 
     try {
-      const role = login(username.trim(), password)
+      const role = await login(username.trim(), password)
 
       if (!role) {
         setError('Invalid username/email or password. Please try again.')
+        setIsLoading(false)
         return
       }
 
       switch (role) {
         case 'super_admin':
         case 'superadmin':
-          navigate('/superadmin/dashboard')
+          navigate('/superadmin/dashboard', { replace: true })
           break
         case 'dept_head':
         case 'depthead':
-          navigate('/admin/dashboard')
+          navigate('/admin/dashboard', { replace: true })
           break
         case 'student':
-          navigate('/feed')
+          navigate('/feed', { replace: true })
           break
         default:
           setError('Unrecognized user role. Access denied.')
       }
     } catch (err) {
       setError(err?.message || 'Login failed. Please check your credentials.')
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -161,9 +166,10 @@ export const LoginPage = () => {
           <div className="pt-2">
             <button
               type="submit"
-              className="w-full rounded-full bg-primary-green py-3 text-sm font-bold text-black transition-all duration-300 hover:bg-soft-mint hover:shadow-[0_0_20px_rgba(127,224,161,0.35)] focus:outline-none focus:ring-2 focus:ring-soft-mint/40 cursor-pointer shadow-sm"
+              disabled={isLoading}
+              className="w-full rounded-full bg-primary-green py-3 text-sm font-bold text-black transition-all duration-300 hover:bg-soft-mint hover:shadow-[0_0_20px_rgba(127,224,161,0.35)] focus:outline-none focus:ring-2 focus:ring-soft-mint/40 cursor-pointer shadow-sm disabled:opacity-50"
             >
-              Sign In
+              {isLoading ? 'Signing In...' : 'Sign In'}
             </button>
           </div>
         </form>

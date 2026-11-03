@@ -77,24 +77,28 @@ app.use((err, req, res, next) => {
 })
 
 // ─── Database Migration & Server Start ───────────────────────────────────────
-const startServer = async () => {
+export const startServer = async () => {
   try {
     // Run migrations and ensure database tables and seed data exist
     await initDb()
 
-    app.listen(PORT, () => {
+    const serverInstance = app.listen(PORT, () => {
       console.log(`\n======================================================`)
       console.log(`🚀 Lost & Found Backend Server running on port ${PORT}`)
       console.log(`📡 Base URL: http://localhost:${PORT}/api`)
       console.log(`🩺 Health Check: http://localhost:${PORT}/api/health`)
       console.log(`======================================================\n`)
     })
+    return serverInstance
   } catch (error) {
     console.error('Failed to start backend server:', error)
     process.exit(1)
   }
 }
 
-startServer()
+// Start automatically if executed directly via: node server.js
+if (process.argv[1]?.endsWith('server.js')) {
+  startServer()
+}
 
 export default app

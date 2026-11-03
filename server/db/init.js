@@ -19,7 +19,6 @@ const ensureDatabaseExists = async () => {
     )
     await rootConn.end()
   } catch (err) {
-    // If user lacks permission to create db, or already connected to database, proceed to test pool
     console.warn('⚠️ Could not run CREATE DATABASE check (database may already exist):', err.message)
   }
 }
@@ -38,7 +37,7 @@ export const initDb = async () => {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `)
 
-  // 2. Users Table
+  // 2. Users Table with Three Distinct Roles (super_admin, dept_head, student)
   await query(`
     CREATE TABLE IF NOT EXISTS users (
       id VARCHAR(50) PRIMARY KEY,
@@ -94,14 +93,15 @@ export const initDb = async () => {
     }
   }
 
-  // 5. Seed Users if empty
+  // 5. Seed Three Distinct Roles if empty
   const userCheck = await query('SELECT COUNT(*) AS count FROM users')
   const userCount = parseInt(userCheck.rows[0]?.count || 0, 10)
   if (userCount === 0) {
-    console.log('🌱 Seeding initial demo users with bcrypt passwords...')
+    console.log('🌱 Seeding verified users across all 3 roles with bcrypt passwords...')
     const defaultPasswordHash = await bcrypt.hash('123', 10)
 
     const seedUsers = [
+      // Role 1: Super Admin (System oversight and account provisioning)
       {
         id: 'USR-001',
         username: 'super',
@@ -114,6 +114,7 @@ export const initDb = async () => {
         phone: '+91-98401-00001',
         avatar_initials: 'AV',
       },
+      // Role 2: Department Head / Admin (Department item management & status toggling)
       {
         id: 'USR-002',
         username: 'library_head',
@@ -150,6 +151,7 @@ export const initDb = async () => {
         phone: '+91-98401-00004',
         avatar_initials: 'MN',
       },
+      // Role 3: Student (View-only recovery feed access)
       {
         id: 'USR-005',
         username: 'student',
@@ -177,7 +179,7 @@ export const initDb = async () => {
   const itemCheck = await query('SELECT COUNT(*) AS count FROM items')
   const itemCount = parseInt(itemCheck.rows[0]?.count || 0, 10)
   if (itemCount === 0) {
-    console.log('🌱 Seeding initial lost and found listings...')
+    console.log('🌱 Seeding verified campus lost and found items...')
     const seedItems = [
       {
         id: 'ITEM-101',
@@ -279,7 +281,7 @@ export const initDb = async () => {
     }
   }
 
-  console.log('✅ MySQL database tables and seed data ready.')
+  console.log('✅ MySQL database tables and seed data ready for all 3 roles.')
 }
 
 // Allow direct execution via: node db/init.js

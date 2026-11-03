@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   ShieldCheck,
   UserPlus,
@@ -9,9 +9,8 @@ import {
   Trash2,
   AlertCircle,
 } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import { departments } from '../data/dummyData'
 import { adminApi } from '../services/api'
+import { departments } from '../data/dummyData'
 
 const departmentOptions = [
   'CSE',
@@ -21,7 +20,8 @@ const departmentOptions = [
 ]
 
 export const SuperAdminDashboard = () => {
-  const { usersList, addAdmin, deleteAdmin, currentUser } = useAuth()
+  const [admins, setAdmins] = useState([])
+  const [loading, setLoading] = useState(true)
   const [formData, setFormData] = useState({
     name: '',
     username: '',
@@ -32,11 +32,30 @@ export const SuperAdminDashboard = () => {
   const [errorNotice, setErrorNotice] = useState('')
   const [isDeleting, setIsDeleting] = useState(false)
 
+  // Fetch live department heads from MySQL on component mount
+  const fetchAdmins = async () => {
+    try {
+      setLoading(true)
+      setErrorNotice('')
+      const res = await adminApi.getUsers('dept_head')
+      setAdmins(res.data || [])
+    } catch (err) {
+      setErrorNotice(err.message || 'Failed to load department heads from database.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchAdmins()
+  }, [])
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
+  // Handle creating a new department head via MySQL API
   const handleSubmit = async (e) => {
     e.preventDefault()
     setNotice('')
@@ -46,63 +65,45 @@ export const SuperAdminDashboard = () => {
       return
     }
 
-    const newAdminPayload = {
-      name: formData.name.trim(),
-      username: formData.username.trim(),
-      password: formData.password,
-      department: formData.department,
-      role: 'dept_head',
-    }
-
     try {
-      // Attempt backend API call if backend server is reachable
-      await adminApi.createUser(newAdminPayload).catch((err) => {
-        console.warn('Backend API note:', err.message)
+      await adminApi.createUser({
+        name: formData.name.trim(),
+        username: formData.username.trim(),
+        password: formData.password,
+        department: formData.department,
+        role: 'dept_head',
       })
-    } catch {
-      // fallback to client context
-    }
 
-    const success = addAdmin(newAdminPayload)
-
-    if (success) {
-      setNotice(`Admin account for ${formData.name.trim()} (${formData.department}) created successfully!`)
+      setNotice(`Admin account for ${formData.name.trim()} (${formData.department}) created successfully in MySQL!`)
       setFormData({
         name: '',
         username: '',
         password: '',
         department: 'CSE',
       })
+      fetchAdmins() // Refresh list from database
       setTimeout(() => setNotice(''), 5000)
+    } catch (err) {
+      setErrorNotice(err.message || 'Failed to create department head.')
+      setTimeout(() => setErrorNotice(''), 5000)
     }
   }
 
+  // Handle deleting a department head from MySQL API
   const handleDeleteAdmin = async (adminId, adminName) => {
     setNotice('')
     setErrorNotice('')
 
-    // Prevent deleting own account
-    if (adminId === currentUser?.id || adminName === currentUser?.username) {
-      setErrorNotice('You cannot delete your own active Super Admin account.')
-      setTimeout(() => setErrorNotice(''), 5000)
-      return
-    }
-
     const confirmDelete = window.confirm(
-      `Are you sure you want to remove administrator "${adminName}"? This action will revoke their access immediately.`
+      `Are you sure you want to remove administrator "${adminName}" from the database? This action will revoke their access immediately.`
     )
     if (!confirmDelete) return
 
     setIsDeleting(true)
     try {
-      // 1. Call Backend API
-      await adminApi.deleteUser(adminId).catch((err) => {
-        console.warn('Backend API delete note:', err.message)
-      })
-
-      // 2. Update frontend state
-      deleteAdmin(adminId)
+      await adminApi.deleteUser(adminId)
       setNotice(`Administrator "${adminName}" has been successfully removed.`)
+      setAdmins((prev) => prev.filter((admin) => admin.id !== adminId))
       setTimeout(() => setNotice(''), 5000)
     } catch (err) {
       setErrorNotice(err.message || 'Failed to delete administrator.')
@@ -111,9 +112,6 @@ export const SuperAdminDashboard = () => {
       setIsDeleting(false)
     }
   }
-
-  const deptHeads =
-    usersList?.filter((u) => u.role === 'dept_head' || u.role === 'depthead') || []
 
   return (
     <main className="min-h-[calc(100vh-4.5rem)] bg-dark-bg text-text-main px-4 py-10 sm:px-6 lg:px-8">
@@ -136,7 +134,7 @@ export const SuperAdminDashboard = () => {
 
           <div className="flex items-center gap-2">
             <div className="rounded-xl border border-glass-border bg-glass-surface px-4 py-2 text-xs font-medium text-text-muted">
-              Total Admins: <strong className="text-white ml-1">{usersList?.length || 0}</strong>
+              Total Active Heads: <strong className="text-white ml-1">{admins.length}</strong>
             </div>
           </div>
         </div>
@@ -165,7 +163,7 @@ export const SuperAdminDashboard = () => {
             <div>
               <h2 className="text-lg font-bold text-white">Add New Department Head</h2>
               <p className="text-xs text-text-muted">
-                Create new department head credentials for managing lost and found inventories.
+                Create new department head credentials stored directly in MySQL.
               </p>
             </div>
           </div>
@@ -271,7 +269,7 @@ export const SuperAdminDashboard = () => {
               <Users className="h-4 w-4 text-primary-green" />
               <h2 className="text-base font-bold text-white">Current Department Heads</h2>
             </div>
-            <span className="text-xs text-text-muted">{deptHeads.length} active heads</span>
+            <span className="text-xs text-text-muted">{admins.length} active heads</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -293,8 +291,14 @@ export const SuperAdminDashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {deptHeads.length > 0 ? (
-                  deptHeads.map((admin) => (
+                {loading ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-text-muted animate-pulse">
+                      Loading department records from database...
+                    </td>
+                  </tr>
+                ) : admins.length > 0 ? (
+                  admins.map((admin) => (
                     <tr
                       key={admin.id || admin.username}
                       className="border-b border-glass-border last:border-b-0 hover:bg-glass-surface/50 transition-colors"
