@@ -1,16 +1,29 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { query } from '../config/db.js'
+import mongoose from 'mongoose'
+import User from '../models/User.js'
+
+const serializeUser = (user) => ({
+  id: user._id.toString(),
+  username: user.username,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  department: user.department,
+  staffId: user.staffId,
+  phone: user.phone,
+  avatarInitials: user.avatarInitials,
+})
 
 /**
  * POST /api/auth/login
- * Validates credentials against MySQL users table, compares password hashes with bcrypt,
+ * Validates credentials against MongoDB users collection, compares password hashes with bcrypt,
  * and returns a signed JWT token along with user role and department info.
  */
 export const login = async (req, res) => {
   try {
     const { username, identifier, password, endpointRole } = req.body
-    const loginIdentifier = (username || identifier || '').trim()
+    const loginIdentifier = (username || identifier || '').trim().toLowerCase()
 
     if (!loginIdentifier || !password) {
       return res.status(400).json({
@@ -19,23 +32,16 @@ export const login = async (req, res) => {
       })
     }
 
-    // Query user by username or email (case-insensitive)
-    const result = await query(
-      `SELECT id, username, name, email, password, role, department, staff_id, phone, avatar_initials
-       FROM users
-       WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
-       LIMIT 1`,
-      [loginIdentifier, loginIdentifier]
-    )
+    const user = await User.findOne({
+      $or: [{ username: loginIdentifier }, { email: loginIdentifier }],
+    }).select('+password')
 
-    if (result.rows.length === 0) {
+    if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials. User not found.',
+        message: 'Invalid credentials.',
       })
     }
-
-    const user = result.rows[0]
 
     // Optional role constraint check if endpointRole is provided
     if (endpointRole) {
@@ -44,23 +50,30 @@ export const login = async (req, res) => {
       if (user.role !== normalizedEndpoint && user.role !== endpointRole) {
         return res.status(403).json({
           success: false,
-          message: `Access denied. Account is not registered for role '${endpointRole}'.`,
+          message: 'Invalid credentials.',
         })
       }
     }
 
-    // Compare bcrypt password hash
     const isMatch = await bcrypt.compare(password, user.password)
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials. Incorrect password.',
+        message: 'Invalid credentials.',
       })
     }
 
-    // Sign JWT
+    const jwtSecret = process.env.JWT_SECRET
+    if (!jwtSecret) {
+      console.error('JWT_SECRET is not configured.')
+      return res.status(500).json({
+        success: false,
+        message: 'Server authentication is misconfigured.',
+      })
+    }
+
     const tokenPayload = {
-      id: user.id,
+      id: user._id.toString(),
       username: user.username,
       name: user.name,
       email: user.email,
@@ -68,27 +81,15 @@ export const login = async (req, res) => {
       department: user.department,
     }
 
-    const token = jwt.sign(
-      tokenPayload,
-      process.env.JWT_SECRET || 'campus_lost_and_found_jwt_secret_key_2026_super_secure!',
-      { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
-    )
+    const token = jwt.sign(tokenPayload, jwtSecret, {
+      expiresIn: process.env.JWT_EXPIRES_IN || '24h',
+    })
 
     return res.status(200).json({
       success: true,
       message: 'Login successful.',
       token,
-      user: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        department: user.department,
-        staffId: user.staff_id,
-        phone: user.phone,
-        avatarInitials: user.avatar_initials,
-      },
+      user: serializeUser(user),
     })
   } catch (error) {
     console.error('Error in auth login controller:', error)
@@ -105,34 +106,27 @@ export const login = async (req, res) => {
  */
 export const getMe = async (req, res) => {
   try {
-    const result = await query(
-      `SELECT id, username, name, email, role, department, staff_id, phone, avatar_initials, created_at
-       FROM users
-       WHERE id = ?`,
-      [req.user.id]
-    )
+    const userId = req.user.id
+    let user = null
 
-    if (result.rows.length === 0) {
+    if (mongoose.Types.ObjectId.isValid(userId)) {
+      user = await User.findById(userId)
+    } else if (userId) {
+      user = await User.findOne({ legacyId: userId })
+    }
+
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: 'User profile not found.',
       })
     }
 
-    const user = result.rows[0]
     return res.status(200).json({
       success: true,
       user: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        department: user.department,
-        staffId: user.staff_id,
-        phone: user.phone,
-        avatarInitials: user.avatar_initials,
-        createdAt: user.created_at,
+        ...serializeUser(user),
+        createdAt: user.createdAt,
       },
     })
   } catch (error) {

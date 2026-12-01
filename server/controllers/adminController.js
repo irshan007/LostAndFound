@@ -1,5 +1,23 @@
 import bcrypt from 'bcryptjs'
-import { query } from '../config/db.js'
+import mongoose from 'mongoose'
+import User from '../models/User.js'
+import Item from '../models/Item.js'
+import Department from '../models/Department.js'
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const serializeAdminUser = (user) => ({
+  id: user._id.toString(),
+  username: user.username,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  department: user.department,
+  staffId: user.staffId,
+  phone: user.phone,
+  avatarInitials: user.avatarInitials,
+  createdAt: user.createdAt,
+})
 
 /**
  * POST /api/admin/users
@@ -23,23 +41,21 @@ export const createUser = async (req, res) => {
       })
     }
 
-    if (!password || password.length < 3) {
+    if (!password || password.length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 3 characters long.',
+        message: 'Password must be at least 6 characters long.',
       })
     }
 
     const cleanUsername = username.trim().toLowerCase()
     const targetDept = (department || req.user.department || 'General').trim()
 
-    // Determine and enforce allowed role creation based on caller's role
     let targetRole = (role || '').trim().toLowerCase()
     if (targetRole === 'depthead') targetRole = 'dept_head'
     if (targetRole === 'superadmin') targetRole = 'super_admin'
 
     if (req.user.role === 'dept_head') {
-      // Dept heads can only create students in their department
       if (targetRole && targetRole !== 'student') {
         return res.status(403).json({
           success: false,
@@ -48,7 +64,6 @@ export const createUser = async (req, res) => {
       }
       targetRole = 'student'
     } else if (req.user.role === 'super_admin') {
-      // Super admin defaults to creating dept_head unless specified
       if (!targetRole) {
         targetRole = 'dept_head'
       }
@@ -62,73 +77,42 @@ export const createUser = async (req, res) => {
 
     const cleanEmail = (email || `${cleanUsername}@campus.edu`).trim().toLowerCase()
 
-    // Check for username/email duplication
-    const duplicateCheck = await query(
-      'SELECT id, username, email FROM users WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1',
-      [cleanUsername, cleanEmail]
-    )
+    const duplicate = await User.findOne({
+      $or: [{ username: cleanUsername }, { email: cleanEmail }],
+    }).select('_id')
 
-    if (duplicateCheck.rows.length > 0) {
+    if (duplicate) {
       return res.status(409).json({
         success: false,
         message: 'A user account with this username or email already exists.',
       })
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10)
-
-    // Generate unique ID and initials
-    const newId = `USR-${Date.now().toString().slice(-4)}`
     const initials = name
       .trim()
-      .split(' ')
+      .split(/\s+/)
       .map((part) => part[0])
       .join('')
       .slice(0, 2)
       .toUpperCase()
 
-    const insertSql = `
-      INSERT INTO users (id, username, name, email, password, role, department, staff_id, phone, avatar_initials)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `
-
-    await query(insertSql, [
-      newId,
-      cleanUsername,
-      name.trim(),
-      cleanEmail,
-      hashedPassword,
-      targetRole,
-      targetDept,
-      staffId || `STF-${Math.floor(1000 + Math.random() * 9000)}`,
-      phone || null,
-      initials,
-    ])
-
-    const fetchSql = `
-      SELECT
-        id,
-        username,
-        name,
-        email,
-        role,
-        department,
-        staff_id AS staffId,
-        phone,
-        avatar_initials AS avatarInitials,
-        created_at AS createdAt
-      FROM users
-      WHERE id = ?
-      LIMIT 1
-    `
-
-    const result = await query(fetchSql, [newId])
+    const newUser = await User.create({
+      username: cleanUsername,
+      name: name.trim(),
+      email: cleanEmail,
+      password: hashedPassword,
+      role: targetRole,
+      department: targetDept,
+      staffId: staffId || `STF-${Math.floor(1000 + Math.random() * 9000)}`,
+      phone: phone || null,
+      avatarInitials: initials || 'U',
+    })
 
     return res.status(201).json({
       success: true,
       message: `User '${name.trim()}' (${targetRole}) created successfully.`,
-      data: result.rows[0],
+      data: serializeAdminUser(newUser),
     })
   } catch (error) {
     console.error('Error in createUser controller:', error)
@@ -141,39 +125,50 @@ export const createUser = async (req, res) => {
 
 /**
  * DELETE /api/admin/users/:id
- * Protected route (Super Admin) to delete a department head or user
+ * Protected route (Super Admin) to delete a department head or user.
+ * Preserves MySQL ON DELETE SET NULL semantics on items.postedBy.
  */
 export const deleteUser = async (req, res) => {
   try {
     const { id } = req.params
     const currentUserId = req.user.id || req.user.userId
 
-    // Prevent super admin from accidentally deleting their own account
-    if (currentUserId === id) {
+    const isObjectId = mongoose.Types.ObjectId.isValid(id)
+    const isLegacyId = /^USR-/i.test(id)
+
+    if (!isObjectId && !isLegacyId) {
       return res.status(400).json({
         success: false,
-        message: 'You cannot delete your own Super Admin account.',
+        message: `Invalid user ID format: '${id}'.`,
       })
     }
 
-    // Check if user exists
-    const userCheck = await query('SELECT id, username, name, role FROM users WHERE id = ? LIMIT 1', [id])
-    if (userCheck.rows.length === 0) {
+    const targetUser = isObjectId
+      ? await User.findById(id)
+      : await User.findOne({ legacyId: id })
+
+    if (!targetUser) {
       return res.status(404).json({
         success: false,
         message: 'User account not found.',
       })
     }
 
-    const targetUser = userCheck.rows[0]
+    if (currentUserId === targetUser._id.toString() || currentUserId === id) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot delete your own Super Admin account.',
+      })
+    }
 
-    // Perform deletion
-    await query('DELETE FROM users WHERE id = ?', [id])
+    // Preserve MySQL FOREIGN KEY (posted_by) ON DELETE SET NULL behavior
+    await Item.updateMany({ postedBy: targetUser._id }, { $set: { postedBy: null } })
+    await User.deleteOne({ _id: targetUser._id })
 
     return res.status(200).json({
       success: true,
       message: `User '${targetUser.name}' (${targetUser.username}) successfully removed.`,
-      deletedId: id,
+      deletedId: targetUser._id.toString(),
     })
   } catch (error) {
     console.error('Error deleting user in deleteUser controller:', error)
@@ -191,48 +186,27 @@ export const deleteUser = async (req, res) => {
 export const getUsers = async (req, res) => {
   try {
     const { role, department } = req.query
-
-    const conditions = []
-    const values = []
+    const filter = {}
 
     if (role) {
       let normRole = role.toLowerCase()
       if (normRole === 'depthead') normRole = 'dept_head'
       if (normRole === 'superadmin') normRole = 'super_admin'
-      conditions.push('role = ?')
-      values.push(normRole)
+      filter.role = normRole
     }
 
-    if (department && department !== 'All Departments') {
-      conditions.push('LOWER(department) = ?')
-      values.push(department.trim().toLowerCase())
+    if (req.user?.role === 'dept_head') {
+      filter.department = new RegExp(`^${escapeRegex((req.user.department || '').trim())}$`, 'i')
+    } else if (department && department !== 'All Departments') {
+      filter.department = new RegExp(`^${escapeRegex(department.trim())}$`, 'i')
     }
 
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-
-    const sql = `
-      SELECT
-        id,
-        username,
-        name,
-        email,
-        role,
-        department,
-        staff_id AS staffId,
-        phone,
-        avatar_initials AS avatarInitials,
-        created_at AS createdAt
-      FROM users
-      ${whereClause}
-      ORDER BY created_at ASC
-    `
-
-    const result = await query(sql, values)
+    const users = await User.find(filter).sort({ createdAt: 1 })
 
     return res.status(200).json({
       success: true,
-      count: result.rows.length,
-      data: result.rows,
+      count: users.length,
+      data: users.map(serializeAdminUser),
     })
   } catch (error) {
     console.error('Error in getUsers controller:', error)
@@ -249,10 +223,10 @@ export const getUsers = async (req, res) => {
  */
 export const getDepartments = async (req, res) => {
   try {
-    const result = await query('SELECT id, name FROM departments ORDER BY name ASC')
+    const departments = await Department.find().sort({ name: 1 })
     return res.status(200).json({
       success: true,
-      data: result.rows.map((r) => r.name),
+      data: departments.map((d) => d.name),
     })
   } catch (error) {
     console.error('Error fetching departments:', error)

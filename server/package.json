@@ -1,7 +1,7 @@
 {
   "name": "lostandfound-server",
   "version": "1.0.0",
-  "description": "Robust Express & MySQL REST API for Campus Lost & Found",
+  "description": "Express + MongoDB REST API for Campus Lost & Found",
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -9,12 +9,15 @@
     "dev": "node --watch server.js",
     "init-db": "node db/init.js",
     "clear-db": "node db/clear.js",
-    "seed-db": "node db/seed.js"
+    "seed-db": "node db/seed.js",
+    "migrate-db": "node db/migrateMysqlToMongo.js",
+    "test:api": "node db/_e2e_api_test.js"
   },
   "keywords": [
     "lost-and-found",
     "express",
-    "mysql",
+    "mongodb",
+    "mongoose",
     "rest-api"
   ],
   "author": "",
@@ -25,6 +28,8 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "mysql2": "^3.24.6"
+    "mongoose": "^9.13.1",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6"
   }
 }

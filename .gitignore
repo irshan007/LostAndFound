@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Database backups & dumps
+server/backups/
+*.sql
+*.dump
+
+# Build outputs & logs
+dist/
+**/dist/
+*.log
+.DS_Store
+
+# Local test artifacts
+Frontend/e2e/screenshots/
+server/db/_audit_fixture.png
+.impeccable/

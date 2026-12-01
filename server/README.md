@@ -1,111 +1,122 @@
 # Campus Lost & Found — Backend REST API
 
-A secure Node.js + Express REST API backed by a MySQL database for the Campus Lost & Found system. Features JWT-based role authentication, role-based access control (RBAC), and full CRUD functionality.
+Node.js + Express REST API backed by MongoDB & Mongoose for the Campus Lost & Found system. Features JWT authentication, role-based access control, Multer uploads, Sharp image optimization, and binary image storage in MongoDB.
 
 ---
 
-## 🛠️ Tech Stack & Architecture
+## Tech Stack
 
 - **Runtime & Framework**: Node.js (ES Modules) & Express.js
-- **Database**: MySQL (via `mysql2/promise` connection pool)
-- **Security & Cryptography**: `bcryptjs` password hashing & `jsonwebtoken` (JWT)
-- **Cross-Origin**: `cors` configured for frontend client
-- **Environment Management**: `dotenv`
+- **Database & ODM**: MongoDB Atlas / local MongoDB via Mongoose (`MONGODB_URI`)
+- **Auth**: `bcryptjs` password hashing & `jsonwebtoken` (JWT)
+- **Uploads**: `multer` (memory) + `sharp` (WebP compression) → MongoDB `itemimages`
+- **CORS**: Configured via `CLIENT_URL` (strict in production)
+- **Environment**: `dotenv`
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Environment Configuration
-
-Copy `.env.example` to `.env` and verify your credentials:
 
 ```bash
 cp .env.example .env
 ```
 
-Default `.env` configuration:
+Required `.env` values:
+
 ```env
 PORT=5000
 NODE_ENV=development
 
-# MySQL Database Configuration
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=lostandfound
-DB_USER=root
-DB_PASSWORD=root
+# Prefer MongoDB Atlas; local fallback works for offline development
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/lostandfound?retryWrites=true&w=majority
 
-# JWT Authentication
-JWT_SECRET=campus_lost_and_found_jwt_secret_key_2026_super_secure!
+JWT_SECRET=replace_with_a_long_random_secret
 JWT_EXPIRES_IN=24h
 
-# Allowed CORS Origins
 CLIENT_URL=http://localhost:5173
 ```
 
-### 2. Database Management Commands
+`JWT_SECRET` is required. The server refuses to start in production without it.
 
-Ensure your MySQL service is running (e.g. MySQL Server, XAMPP, WAMP, or Docker) and use:
-
-```bash
-# Provision clean database & tables (no dummy data)
-npm run init-db
-
-# Wipe/clear all tables (items, users, departments)
-npm run clear-db
-
-# (Optional) Seed sample mock data if ever needed
-npm run seed-db
-```
-
-### 3. Start the Server
+### 2. Install & Run
 
 ```bash
-# Production mode
+npm install
 npm start
-
-# Development mode with hot-reloading (Node 22+)
+# or hot-reload:
 npm run dev
 ```
 
-Server will boot on **http://localhost:5000**.
+Server boots on **http://localhost:5000**.
+
+### 3. Database Utilities
+
+```bash
+# Ensure indexes / seed empty collections (skips demo users in production)
+npm run init-db
+
+# Destructive wipe — requires --confirm
+npm run clear-db -- --confirm
+
+# Idempotent sample data insert (does not overwrite existing records)
+npm run seed-db
+
+# Optional one-time MySQL → Mongo migration (requires mysql2 installed separately)
+npm run migrate-db
+```
+
+Demo accounts (development seed only, password `123`):
+
+| Username | Role |
+|----------|------|
+| `student` | student |
+| `cse_head` / `library_head` / `mech_head` | dept_head |
+| `super` | super_admin (uses Admin portal; no separate Super Admin UI) |
 
 ---
 
-## 📡 API Reference
+## API Reference
 
-### Health Check
-- `GET /api/health`: Returns API and database status.
+### Health
+- `GET /api/health` — API status + Mongo connectivity flag
 
 ### Authentication (`/api/auth`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Public | Validates credentials against MySQL, returns signed JWT token and user info |
-| `GET` | `/api/auth/me` | Protected | Returns profile for the currently authenticated user |
+| `POST` | `/api/auth/login` | Public (rate-limited) | Returns JWT + user profile |
+| `GET` | `/api/auth/me` | Protected | Current user profile |
+
+### Items (`/api/items`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/items` | Public | List/filter items (`department`, `status`, `search`, `category`) |
+| `GET` | `/api/items/:id` | Public | Item detail |
+| `POST` | `/api/items` | `dept_head`, `super_admin` | Create item (JSON or multipart with `image`) |
+| `PUT` | `/api/items/:id/status` | `dept_head`, `super_admin` | Toggle `active` / `claimed` |
+| `DELETE` | `/api/items/:id` | `dept_head`, `super_admin` | Delete item (+ orphan image cleanup) |
+
+Department heads may only mutate items in their own department.
+
+### Images (`/api/images`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/images/:id` | Public | Stream optimized WebP binary from MongoDB |
+
+### Admin (`/api/admin`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/admin/users` | `super_admin`, `dept_head` | Create user (`dept_head` may only create `student`) |
+| `GET` | `/api/admin/users` | `super_admin`, `dept_head` | List users (no password hashes) |
+| `DELETE` | `/api/admin/users/:id` | `super_admin` | Delete a user |
+| `GET` | `/api/admin/departments` | Public | Department name list |
 
 ---
 
-### Items Management (`/api/items`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/items` | Public | Fetch all items with optional filters (`?department=`, `?status=`, `?search=`, `?category=`) |
-| `GET` | `/api/items/:id` | Public | Retrieve single item details with custodian info joined |
-| `POST` | `/api/items` | `dept_head`, `super_admin` | Create a new lost/found item listing |
-| `PUT` | `/api/items/:id/status` | `dept_head`, `super_admin` | Toggle item status between `'active'` and `'claimed'` |
-| `DELETE` | `/api/items/:id` | `dept_head`, `super_admin` | Remove an item listing |
+## Image Storage Notes
 
----
-
-### Admin Management (`/api/admin`)
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/admin/users` | `super_admin`, `dept_head` | Provision a new user account with bcrypt password hashing |
-| `GET` | `/api/admin/users` | `super_admin`, `dept_head` | List users (excluding password hashes) with optional `?role=` filter |
-| `DELETE` | `/api/admin/users/:id` | `super_admin` | Delete a department head or user |
-| `GET` | `/api/admin/departments` | Public | List all registered campus departments |
-
-#### Role Hierarchy:
-- **Super Admins (`super_admin`)**: Can provision `dept_head` or `student` accounts.
-- **Department Heads (`dept_head`)**: Can provision `student` accounts in their department.
-- **Students (`student`)**: Read-only directory access; blocked from mutation endpoints (`403 Forbidden`).
+- Uploads are validated as real JPEG/PNG/WebP, resized ≤ 1200px, and compressed to WebP (~100–200 KB target).
+- Binary data lives in the `itemimages` collection; items store `imageId` references (not Base64).
+- Identical images are deduplicated by SHA-256.
+- Deleting an item removes its image only when no other item references it.

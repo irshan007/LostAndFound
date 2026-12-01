@@ -1,31 +1,45 @@
 import express from 'express'
 import cors from 'cors'
 import dotenv from 'dotenv'
+import mongoose from 'mongoose'
+import { connectMongoDB } from './config/mongodb.js'
 import { initDb } from './db/init.js'
 import authRoutes from './routes/authRoutes.js'
 import itemRoutes from './routes/itemRoutes.js'
 import adminRoutes from './routes/adminRoutes.js'
+import imageRoutes from './routes/imageRoutes.js'
 
 dotenv.config()
 
 const app = express()
 const PORT = process.env.PORT || 5000
+const isProduction = process.env.NODE_ENV === 'production'
+
+if (!process.env.JWT_SECRET) {
+  console.error('❌ JWT_SECRET is missing. Set it in server/.env before starting.')
+  if (isProduction) {
+    process.exit(1)
+  }
+}
 
 // ─── Core Middleware ──────────────────────────────────────────────────────────
 const clientOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-]
+].filter(Boolean)
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // allow requests with no origin (e.g. mobile apps, curl, postman)
-      if (!origin || clientOrigins.includes(origin)) {
+      // Non-browser / same-origin requests may omit Origin
+      if (!origin) return callback(null, true)
+      if (clientOrigins.includes(origin)) return callback(null, true)
+      if (!isProduction) {
+        console.warn(`CORS allowing unlisted origin in development: ${origin}`)
         return callback(null, true)
       }
-      return callback(null, true) // permissive for local development
+      return callback(new Error(`CORS blocked for origin: ${origin}`))
     },
     credentials: true,
   })
@@ -46,10 +60,13 @@ app.use((req, res, next) => {
 
 // ─── API Routes ──────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'healthy',
+  const mongoState = mongoose.connection.readyState
+  const mongoReady = mongoState === 1
+  res.status(mongoReady ? 200 : 503).json({
+    status: mongoReady ? 'healthy' : 'degraded',
     service: 'Campus Lost & Found REST API',
-    database: 'MySQL',
+    database: 'MongoDB',
+    mongoConnected: mongoReady,
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
   })
@@ -58,6 +75,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/items', itemRoutes)
 app.use('/api/admin', adminRoutes)
+app.use('/api/images', imageRoutes)
 
 // ─── 404 Handler ─────────────────────────────────────────────────────────────
 app.use((req, res) => {
@@ -76,10 +94,10 @@ app.use((err, req, res, next) => {
   })
 })
 
-// ─── Database Migration & Server Start ───────────────────────────────────────
+// ─── Database Connection, Initialization & Server Start ───────────────────────
 export const startServer = async () => {
   try {
-    // Run migrations and ensure database tables and seed data exist
+    await connectMongoDB()
     await initDb()
 
     const serverInstance = app.listen(PORT, () => {
@@ -89,6 +107,30 @@ export const startServer = async () => {
       console.log(`🩺 Health Check: http://localhost:${PORT}/api/health`)
       console.log(`======================================================\n`)
     })
+
+    serverInstance.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(`❌ Port ${PORT} is already in use. Stop the other process or change PORT.`)
+      } else {
+        console.error('Server listen error:', err)
+      }
+      process.exit(1)
+    })
+
+    const shutdown = async (signal) => {
+      console.log(`\n${signal} received. Shutting down gracefully...`)
+      serverInstance.close(async () => {
+        try {
+          await mongoose.connection.close()
+        } catch {
+          /* ignore */
+        }
+        process.exit(0)
+      })
+    }
+    process.on('SIGINT', () => shutdown('SIGINT'))
+    process.on('SIGTERM', () => shutdown('SIGTERM'))
+
     return serverInstance
   } catch (error) {
     console.error('Failed to start backend server:', error)
@@ -96,7 +138,6 @@ export const startServer = async () => {
   }
 }
 
-// Start automatically if executed directly via: node server.js
 if (process.argv[1]?.endsWith('server.js')) {
   startServer()
 }

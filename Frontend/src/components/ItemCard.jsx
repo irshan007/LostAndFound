@@ -1,149 +1,84 @@
 import React from 'react'
-import { MapPin, Calendar, ArrowUpRight, CheckCircle2, RotateCcw, Trash2, Package } from 'lucide-react'
-import { users } from '../data/dummyData'
+import { MapPin, Building2, Package, ArrowUpRight } from 'lucide-react'
 
-/**
- * ItemCard
- * Premium glassmorphic card for the public StudentFeed grid.
- */
-export const ItemCard = ({ item, onOpen, isAdmin = false, onStatusChange, onDeleteItem }) => {
-  const isClaimed = item.status === 'claimed'
-  const postedUser = users.find((u) => u.id === item.postedBy)
-  const departmentName = item.department || postedUser?.department || item.category || 'Campus'
-  const imageSrc = item.imageUrl || item.imageFile
-  const locationText = item.location || item.foundAt || 'Campus Grounds'
-  const dateText = item.date || item.dateFound
+const ItemCard = ({ item, onOpen }) => {
+  const [imgError, setImgError] = React.useState(false)
+  const imageSrc = !imgError && (item.imageFile || item.imageUrl) ? (item.imageFile || item.imageUrl) : null
+  const isClaimed = (item.status || '').toLowerCase() === 'claimed'
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      onOpen?.(item)
+    }
+  }
 
   return (
     <article
-      onClick={() => !isAdmin && onOpen?.(item)}
-      className={`glass-card group relative flex flex-col overflow-hidden transition-all duration-300
-        ${!isAdmin
-          ? 'cursor-pointer hover:-translate-y-1.5 hover:border-soft-mint/30 hover:shadow-2xl'
-          : ''
-        }
-        ${isClaimed ? 'opacity-80' : ''}`}
-      aria-label={`${item.title} — ${isClaimed ? 'Claimed' : 'Available'}`}
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen?.(item)}
+      onKeyDown={handleKeyDown}
+      className={`group relative flex flex-col overflow-hidden rounded-xl bg-white border border-slate-200 text-left cursor-pointer transition-all duration-200 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-500/8 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
+        isClaimed ? 'opacity-90' : ''
+      }`}
+      aria-label={`View details for ${item.title}`}
     >
-
-      {/* ════════════════════════════════════════════
-          TOP HALF — Image with rounded-t-3xl
-      ════════════════════════════════════════════ */}
-      <div className="relative h-56 w-full overflow-hidden rounded-t-3xl bg-dark-bg/60">
+      {/* Photo */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-indigo-50 to-violet-50">
         {imageSrc ? (
           <img
             src={imageSrc}
             alt={item.title}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+              isClaimed ? 'grayscale-[30%]' : ''
+            }`}
             loading="lazy"
+            onError={() => setImgError(true)}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-primary-green/40">
-            <Package className="h-14 w-14" strokeWidth={1.25} />
-          </div>
-        )}
-
-        {/* Status badge */}
-        <span
-          className="absolute bottom-3 left-4 inline-flex items-center gap-1.5 rounded-full border border-primary-green/30 bg-primary-green/10 px-3 py-1 text-[11px] font-semibold text-soft-mint shadow-sm backdrop-blur-md"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-soft-mint animate-pulse" />
-          {isClaimed ? 'Claimed' : 'Found'}
-        </span>
-
-        {/* Department name pill */}
-        <span className="absolute right-3.5 top-3.5 inline-flex items-center rounded-full border border-primary-green/30 bg-primary-green/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-soft-mint uppercase shadow-sm backdrop-blur-md">
-          {departmentName}
-        </span>
-
-        {/* Hover reveal icon */}
-        {!isAdmin && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex h-10 w-10 translate-y-3 items-center justify-center rounded-full bg-primary-green text-black opacity-0 shadow-lg ring-2 ring-soft-mint/30 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-              <ArrowUpRight className="h-4.5 w-4.5 text-black" strokeWidth={2.5} />
+          <div className="flex h-full flex-col items-center justify-center gap-2">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/80 border border-indigo-100">
+              <Package className="h-6 w-6 text-indigo-400" strokeWidth={1.5} />
             </div>
+            <span className="text-xs font-medium text-indigo-400">No photo available</span>
           </div>
         )}
+
+        {/* Hover arrow */}
+        <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-indigo-600 border border-indigo-100 shadow-sm opacity-0 translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100">
+          <ArrowUpRight className="h-4 w-4" />
+        </span>
       </div>
 
-      {/* ════════════════════════════════════════════
-          BOTTOM HALF — Content body
-      ════════════════════════════════════════════ */}
-      <div className="flex flex-1 flex-col gap-3 p-6">
-
-        {/* Item ID & Category */}
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] font-medium tracking-widest text-text-muted uppercase">
-            {item.id}
+      {/* Body */}
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="font-mono text-[11px] font-medium text-slate-500 tabular-nums truncate max-w-[55%]"
+            title={item.id}
+          >
+            {item.id?.length > 12 ? `${item.id.slice(0, 6)}…${item.id.slice(-4)}` : item.id}
           </span>
-          {item.category && item.category !== departmentName && (
-            <span className="inline-flex items-center rounded-full border border-primary-green/30 bg-primary-green/10 px-2 py-0.5 text-[9px] font-semibold text-soft-mint uppercase">
-              {item.category}
-            </span>
-          )}
+          <span className={isClaimed ? 'badge-claimed' : 'badge-available'}>
+            {isClaimed ? 'Claimed' : 'Ready for pickup'}
+          </span>
         </div>
 
-        {/* Title */}
-        <h3 className="line-clamp-2 text-base font-bold leading-snug text-text-main transition-colors duration-200 group-hover:text-soft-mint">
+        <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-indigo-700 transition-colors">
           {item.title}
         </h3>
 
-        {/* Location & Date */}
-        <div className="mt-auto flex items-center justify-between border-t border-glass-border pt-4 text-xs text-text-muted">
-          <span className="flex min-w-0 items-center gap-1.5 truncate text-text-muted">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-soft-mint" strokeWidth={2} />
-            <span className="truncate text-text-muted">{locationText}</span>
-          </span>
-
-          {dateText && (
-            <span className="ml-3 flex shrink-0 items-center gap-1 text-text-muted">
-              <Calendar className="h-3.5 w-3.5 text-text-muted" strokeWidth={2} />
-              <span className="text-text-muted">
-                {new Date(dateText).toLocaleDateString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                })}
-              </span>
-            </span>
-          )}
-        </div>
-
-        {/* Admin controls */}
-        {isAdmin && (
-          <div className="flex items-center gap-2 border-t border-glass-border pt-4">
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                onStatusChange?.(item.id, isClaimed ? 'active' : 'claimed')
-              }}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-all active:scale-[0.97] cursor-pointer
-                ${isClaimed
-                  ? 'btn-secondary py-2 text-xs'
-                  : 'btn-primary py-2 text-xs'
-                }`}
-            >
-              {isClaimed ? (
-                <>
-                  <RotateCcw className="h-3.5 w-3.5" /> Reopen
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Mark Claimed
-                </>
-              )}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                onDeleteItem?.(item.id)
-              }}
-              className="rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition-all hover:bg-rose-500/20 active:scale-[0.97] cursor-pointer"
-              title="Delete item"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+        <div className="mt-auto space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
+          <div className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span className="truncate">{item.foundAt}</span>
           </div>
-        )}
+          <div className="flex items-center gap-1.5 font-medium text-slate-800">
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+            <span className="truncate">Pickup: {item.currentPickupBlock}</span>
+          </div>
+        </div>
       </div>
     </article>
   )

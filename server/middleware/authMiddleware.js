@@ -25,11 +25,17 @@ export const authenticateToken = (req, res, next) => {
     })
   }
 
+  const jwtSecret = process.env.JWT_SECRET
+  if (!jwtSecret) {
+    console.error('JWT_SECRET is not configured.')
+    return res.status(500).json({
+      success: false,
+      message: 'Server authentication is misconfigured.',
+    })
+  }
+
   try {
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'campus_lost_and_found_jwt_secret_key_2026_super_secure!'
-    )
+    const decoded = jwt.verify(token, jwtSecret)
     req.user = {
       ...decoded,
       role: normalizeRole(decoded.role),

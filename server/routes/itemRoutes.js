@@ -7,6 +7,7 @@ import {
   deleteItem,
 } from '../controllers/itemController.js'
 import { authenticateToken, requireRole } from '../middleware/authMiddleware.js'
+import { uploadItemImage } from '../middleware/uploadMiddleware.js'
 
 const router = Router()
 
@@ -19,6 +20,7 @@ router.post(
   '/',
   authenticateToken,
   requireRole(['super_admin', 'dept_head']),
+  uploadItemImage,
   createItem
 )
 

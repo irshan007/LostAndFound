@@ -1,30 +1,46 @@
-import pool, { query } from '../config/db.js'
+import { connectMongoDB, disconnectMongoDB } from '../config/mongodb.js'
+import Department from '../models/Department.js'
+import User from '../models/User.js'
+import Item from '../models/Item.js'
+import ItemImage from '../models/ItemImage.js'
 
+/**
+ * Destructive database clear utility.
+ * Protected against accidental execution: requires `--confirm` flag or `CONFIRM_CLEAR=true`.
+ */
 export const clearAllData = async () => {
+  const confirmed =
+    process.argv.includes('--confirm') || process.env.CONFIRM_CLEAR === 'true'
+
+  if (!confirmed) {
+    console.error(
+      '🛑 Aborted: clear-db is destructive. Re-run with `--confirm` (e.g. `npm run clear-db -- --confirm`) to proceed.'
+    )
+    process.exit(1)
+  }
+
   try {
-    console.log('🧹 Clearing all data from MySQL database...')
+    await connectMongoDB()
+    console.log('🧹 Clearing all data from MongoDB database...')
 
-    // Disable foreign key checks to allow clean truncation
-    await query('SET FOREIGN_KEY_CHECKS = 0')
+    await Item.deleteMany({})
+    console.log('  ✔ Cleared items collection')
 
-    await query('TRUNCATE TABLE items')
-    console.log('  ✔ Cleared items table')
+    await ItemImage.deleteMany({})
+    console.log('  ✔ Cleared itemimages collection')
 
-    await query('TRUNCATE TABLE users')
-    console.log('  ✔ Cleared users table')
+    await User.deleteMany({})
+    console.log('  ✔ Cleared users collection')
 
-    await query('TRUNCATE TABLE departments')
-    console.log('  ✔ Cleared departments table')
+    await Department.deleteMany({})
+    console.log('  ✔ Cleared departments collection')
 
-    // Re-enable foreign key checks
-    await query('SET FOREIGN_KEY_CHECKS = 1')
-
-    console.log('✨ All tables have been successfully cleared and are ready for your data!')
+    console.log('✨ All MongoDB collections have been cleared.')
   } catch (error) {
-    console.error('❌ Error clearing database:', error.message)
+    console.error('❌ Error clearing MongoDB database:', error.message)
     throw error
   } finally {
-    await pool.end()
+    await disconnectMongoDB()
   }
 }
 
@@ -35,4 +51,3 @@ if (process.argv[1]?.endsWith('clear.js')) {
 }
 
 export default clearAllData
-
