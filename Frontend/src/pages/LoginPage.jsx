@@ -115,6 +115,7 @@ const LoginPage = () => {
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
                   <input
                     id="username"
                     type="text"
@@ -123,7 +124,8 @@ const LoginPage = () => {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="e.g. student or cse_head"
-                    className="input-field pl-10"
+                    className="input-field"
+                    style={{ paddingLeft: '40px' }}
                   />
                 </div>
               </div>
@@ -134,6 +136,7 @@ const LoginPage = () => {
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
                   <input
                     id="password"
                     type="password"
@@ -142,7 +145,8 @@ const LoginPage = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="input-field pl-10"
+                    className="input-field"
+                    style={{ paddingLeft: '40px' }}
                   />
                 </div>
               </div>
