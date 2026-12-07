@@ -4,9 +4,8 @@ import dotenv from 'dotenv'
 dotenv.config()
 
 const normalizeRole = (role) => {
-  if (!role) return ''
+  if (!role || typeof role !== 'string') return ''
   const r = role.toLowerCase().trim()
-  if (r === 'superadmin') return 'super_admin'
   if (r === 'depthead') return 'dept_head'
   return r
 }
@@ -36,9 +35,20 @@ export const authenticateToken = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, jwtSecret)
+    const normalizedRole = normalizeRole(decoded.role)
+    if (!['dept_head', 'student'].includes(normalizedRole)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid authentication token.',
+      })
+    }
     req.user = {
-      ...decoded,
-      role: normalizeRole(decoded.role),
+      id: decoded.id,
+      username: decoded.username,
+      name: decoded.name,
+      email: decoded.email,
+      role: normalizedRole,
+      department: decoded.department,
     }
     next()
   } catch (err) {
@@ -48,7 +58,7 @@ export const authenticateToken = (req, res, next) => {
         message: 'Authentication token has expired. Please log in again.',
       })
     }
-    return res.status(403).json({
+    return res.status(401).json({
       success: false,
       message: 'Invalid authentication token.',
     })

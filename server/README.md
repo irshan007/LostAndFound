@@ -1,17 +1,16 @@
 # Campus Lost & Found — Backend REST API
 
-Node.js + Express REST API backed by MongoDB & Mongoose for the Campus Lost & Found system. Features JWT authentication, role-based access control, Multer uploads, Sharp image optimization, and binary image storage in MongoDB.
+Node.js + Express REST API backed by MongoDB & Mongoose for the Campus Lost & Found system. Features JWT authentication, role-based access control (`student`, `dept_head`), Multer uploads, Sharp WebP optimization, and binary image storage in MongoDB.
 
 ---
 
 ## Tech Stack
 
-- **Runtime & Framework**: Node.js (ES Modules) & Express.js
+- **Runtime & Framework**: Node.js 24 (ES Modules) & Express.js
 - **Database & ODM**: MongoDB Atlas / local MongoDB via Mongoose (`MONGODB_URI`)
 - **Auth**: `bcryptjs` password hashing & `jsonwebtoken` (JWT)
-- **Uploads**: `multer` (memory) + `sharp` (WebP compression) → MongoDB `itemimages`
+- **Uploads**: `multer` (memory, 5 MB limit) + `sharp` (WebP compression) → MongoDB `itemimages`
 - **CORS**: Configured via `CLIENT_URL` (strict in production)
-- **Environment**: `dotenv`
 
 ---
 
@@ -28,52 +27,39 @@ Required `.env` values:
 ```env
 PORT=5000
 NODE_ENV=development
-
-# Prefer MongoDB Atlas; local fallback works for offline development
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/lostandfound?retryWrites=true&w=majority
-
 JWT_SECRET=replace_with_a_long_random_secret
 JWT_EXPIRES_IN=24h
-
 CLIENT_URL=http://localhost:5173
 ```
 
-`JWT_SECRET` is required. The server refuses to start in production without it.
+`JWT_SECRET`, `MONGODB_URI`, and `CLIENT_URL` are required in production; the server exits on startup if any are missing.
 
 ### 2. Install & Run
 
 ```bash
-npm install
+npm ci
 npm start
-# or hot-reload:
+# or hot-reload in dev:
 npm run dev
 ```
-
-Server boots on **http://localhost:5000**.
 
 ### 3. Database Utilities
 
 ```bash
-# Ensure indexes / seed empty collections (skips demo users in production)
+# Ensure indexes and initialize campus departments (non-destructive, no demo users/items)
 npm run init-db
 
-# Destructive wipe — requires --confirm
+# Create a legitimate student or dept_head account interactively (no hardcoded passwords)
+npm run create-user -- --username <user> --name "<Full Name>" --email <email> --role <student|dept_head> --department "<Department>"
+
+# Audit demo/legacy records (dry-run by default; pass --confirm to delete)
+npm run cleanup-demo
+npm run cleanup-demo -- --confirm
+
+# Destructive wipe (blocked in production; requires --confirm)
 npm run clear-db -- --confirm
-
-# Idempotent sample data insert (does not overwrite existing records)
-npm run seed-db
-
-# Optional one-time MySQL → Mongo migration (requires mysql2 installed separately)
-npm run migrate-db
 ```
-
-Demo accounts (development seed only, password `123`):
-
-| Username | Role |
-|----------|------|
-| `student` | student |
-| `cse_head` / `library_head` / `mech_head` | dept_head |
-| `super` | super_admin (uses Admin portal; no separate Super Admin UI) |
 
 ---
 
@@ -91,13 +77,11 @@ Demo accounts (development seed only, password `123`):
 ### Items (`/api/items`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/items` | Public | List/filter items (`department`, `status`, `search`, `category`) |
+| `GET` | `/api/items` | Public | List/filter items (`department`, `status`, `search`, `category`, `page`, `limit`) |
 | `GET` | `/api/items/:id` | Public | Item detail |
-| `POST` | `/api/items` | `dept_head`, `super_admin` | Create item (JSON or multipart with `image`) |
-| `PUT` | `/api/items/:id/status` | `dept_head`, `super_admin` | Toggle `active` / `claimed` |
-| `DELETE` | `/api/items/:id` | `dept_head`, `super_admin` | Delete item (+ orphan image cleanup) |
-
-Department heads may only mutate items in their own department.
+| `POST` | `/api/items` | `dept_head` | Create item in own department (JSON or multipart with `image`) |
+| `PUT` | `/api/items/:id/status` | `dept_head` | Toggle `active` / `claimed` (own department only) |
+| `DELETE` | `/api/items/:id` | `dept_head` | Delete item + orphan image cleanup (own department only) |
 
 ### Images (`/api/images`)
 | Method | Endpoint | Access | Description |
@@ -107,16 +91,7 @@ Department heads may only mutate items in their own department.
 ### Admin (`/api/admin`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/admin/users` | `super_admin`, `dept_head` | Create user (`dept_head` may only create `student`) |
-| `GET` | `/api/admin/users` | `super_admin`, `dept_head` | List users (no password hashes) |
-| `DELETE` | `/api/admin/users/:id` | `super_admin` | Delete a user |
+| `POST` | `/api/admin/users` | `dept_head` | Create `student` account in own department |
+| `GET` | `/api/admin/users` | `dept_head` | List `student` accounts in own department (no password hashes) |
+| `DELETE` | `/api/admin/users/:id` | `dept_head` | Delete a `student` account in own department |
 | `GET` | `/api/admin/departments` | Public | Department name list |
-
----
-
-## Image Storage Notes
-
-- Uploads are validated as real JPEG/PNG/WebP, resized ≤ 1200px, and compressed to WebP (~100–200 KB target).
-- Binary data lives in the `itemimages` collection; items store `imageId` references (not Base64).
-- Identical images are deduplicated by SHA-256.
-- Deleting an item removes its image only when no other item references it.

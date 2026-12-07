@@ -5,6 +5,7 @@ import Item from '../models/Item.js'
 import Department from '../models/Department.js'
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const asString = (val) => (typeof val === 'string' ? val.trim() : '')
 
 const serializeAdminUser = (user) => ({
   id: user._id.toString(),
@@ -25,57 +26,44 @@ const serializeAdminUser = (user) => ({
  */
 export const createUser = async (req, res) => {
   try {
-    const { name, username, password, role, department, staffId, phone, email } = req.body
+    const { name, username, password, role, staffId, phone, email } = req.body || {}
+    const cleanName = asString(name)
+    const cleanUsernameInput = asString(username)
 
-    if (!name || !name.trim()) {
+    if (!cleanName) {
       return res.status(400).json({
         success: false,
         message: 'Full name is required.',
       })
     }
 
-    if (!username || !username.trim()) {
+    if (!cleanUsernameInput) {
       return res.status(400).json({
         success: false,
         message: 'Username is required.',
       })
     }
 
-    if (!password || password.length < 6) {
+    if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters long.',
+        message: 'Password must be at least 8 characters long.',
       })
     }
 
-    const cleanUsername = username.trim().toLowerCase()
-    const targetDept = (department || req.user.department || 'General').trim()
+    const cleanUsername = cleanUsernameInput.toLowerCase()
+    const targetDept = (req.user?.department || 'General').trim()
 
-    let targetRole = (role || '').trim().toLowerCase()
-    if (targetRole === 'depthead') targetRole = 'dept_head'
-    if (targetRole === 'superadmin') targetRole = 'super_admin'
-
-    if (req.user.role === 'dept_head') {
-      if (targetRole && targetRole !== 'student') {
-        return res.status(403).json({
-          success: false,
-          message: 'Department Heads can only create student accounts.',
-        })
-      }
-      targetRole = 'student'
-    } else if (req.user.role === 'super_admin') {
-      if (!targetRole) {
-        targetRole = 'dept_head'
-      }
-      if (!['super_admin', 'dept_head', 'student'].includes(targetRole)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid role specified. Must be 'super_admin', 'dept_head', or 'student'.",
-        })
-      }
+    const requestedRole = asString(role).toLowerCase()
+    if (requestedRole && requestedRole !== 'student') {
+      return res.status(403).json({
+        success: false,
+        message: 'Department Heads can only create student accounts.',
+      })
     }
+    const targetRole = 'student'
 
-    const cleanEmail = (email || `${cleanUsername}@campus.edu`).trim().toLowerCase()
+    const cleanEmail = (asString(email) || `${cleanUsername}@campus.edu`).toLowerCase()
 
     const duplicate = await User.findOne({
       $or: [{ username: cleanUsername }, { email: cleanEmail }],
@@ -88,9 +76,8 @@ export const createUser = async (req, res) => {
       })
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10)
-    const initials = name
-      .trim()
+    const hashedPassword = await bcrypt.hash(password, 12)
+    const initials = cleanName
       .split(/\s+/)
       .map((part) => part[0])
       .join('')
@@ -99,19 +86,19 @@ export const createUser = async (req, res) => {
 
     const newUser = await User.create({
       username: cleanUsername,
-      name: name.trim(),
+      name: cleanName,
       email: cleanEmail,
       password: hashedPassword,
       role: targetRole,
       department: targetDept,
-      staffId: staffId || `STF-${Math.floor(1000 + Math.random() * 9000)}`,
-      phone: phone || null,
+      staffId: asString(staffId) || null,
+      phone: asString(phone) || null,
       avatarInitials: initials || 'U',
     })
 
     return res.status(201).json({
       success: true,
-      message: `User '${name.trim()}' (${targetRole}) created successfully.`,
+      message: `User '${cleanName}' (${targetRole}) created successfully.`,
       data: serializeAdminUser(newUser),
     })
   } catch (error) {
@@ -133,19 +120,14 @@ export const deleteUser = async (req, res) => {
     const { id } = req.params
     const currentUserId = req.user.id || req.user.userId
 
-    const isObjectId = mongoose.Types.ObjectId.isValid(id)
-    const isLegacyId = /^USR-/i.test(id)
-
-    if (!isObjectId && !isLegacyId) {
+    if (!/^[a-fA-F0-9]{24}$/.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
         message: `Invalid user ID format: '${id}'.`,
       })
     }
 
-    const targetUser = isObjectId
-      ? await User.findById(id)
-      : await User.findOne({ legacyId: id })
+    const targetUser = await User.findById(id)
 
     if (!targetUser) {
       return res.status(404).json({
@@ -154,14 +136,27 @@ export const deleteUser = async (req, res) => {
       })
     }
 
-    if (currentUserId === targetUser._id.toString() || currentUserId === id) {
+    if (currentUserId === targetUser._id.toString()) {
       return res.status(400).json({
         success: false,
-        message: 'You cannot delete your own Super Admin account.',
+        message: 'You cannot delete your own account.',
       })
     }
 
-    // Preserve MySQL FOREIGN KEY (posted_by) ON DELETE SET NULL behavior
+    if (targetUser.role !== 'student') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Department Heads can only remove student accounts.',
+      })
+    }
+
+    if ((targetUser.department || '').toLowerCase() !== (req.user.department || '').toLowerCase()) {
+      return res.status(403).json({
+        success: false,
+        message: `Forbidden: You can only remove student accounts in your own department (${req.user.department}).`,
+      })
+    }
+
     await Item.updateMany({ postedBy: targetUser._id }, { $set: { postedBy: null } })
     await User.deleteOne({ _id: targetUser._id })
 
@@ -185,20 +180,9 @@ export const deleteUser = async (req, res) => {
  */
 export const getUsers = async (req, res) => {
   try {
-    const { role, department } = req.query
-    const filter = {}
-
-    if (role) {
-      let normRole = role.toLowerCase()
-      if (normRole === 'depthead') normRole = 'dept_head'
-      if (normRole === 'superadmin') normRole = 'super_admin'
-      filter.role = normRole
-    }
-
-    if (req.user?.role === 'dept_head') {
-      filter.department = new RegExp(`^${escapeRegex((req.user.department || '').trim())}$`, 'i')
-    } else if (department && department !== 'All Departments') {
-      filter.department = new RegExp(`^${escapeRegex(department.trim())}$`, 'i')
+    const filter = {
+      role: 'student',
+      department: new RegExp(`^${escapeRegex((req.user?.department || '').trim())}$`, 'i'),
     }
 
     const users = await User.find(filter).sort({ createdAt: 1 })

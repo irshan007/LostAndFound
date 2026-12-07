@@ -10,8 +10,12 @@
     "init-db": "node db/init.js",
     "clear-db": "node db/clear.js",
     "seed-db": "node db/seed.js",
-    "migrate-db": "node db/migrateMysqlToMongo.js",
+    "cleanup-demo": "node db/cleanupDemoData.js",
+    "create-user": "node db/createUser.js",
     "test:api": "node db/_e2e_api_test.js"
+  },
+  "engines": {
+    "node": ">=24.0.0 <25.0.0"
   },
   "keywords": [
     "lost-and-found",

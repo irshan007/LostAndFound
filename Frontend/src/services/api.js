@@ -5,7 +5,10 @@
  * accurate loading, empty, and error states without silent fake-data fallbacks.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+const API_BASE_URL =
+  rawApiUrl ||
+  (import.meta.env.DEV ? 'http://localhost:5000/api' : '')
 
 const STORAGE_KEYS = {
   TOKEN: 'lostandfound_token',
@@ -13,6 +16,10 @@ const STORAGE_KEYS = {
 }
 
 const request = async (endpoint, options = {}) => {
+  if (!API_BASE_URL) {
+    throw new Error('API URL is not configured. Set VITE_API_URL in your deployment environment.')
+  }
+
   const token = localStorage.getItem(STORAGE_KEYS.TOKEN)
   const isFormData = options.body instanceof FormData
 
@@ -23,7 +30,7 @@ const request = async (endpoint, options = {}) => {
   }
 
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 8000)
+  const timeoutId = setTimeout(() => controller.abort(), 20000)
 
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -37,6 +44,11 @@ const request = async (endpoint, options = {}) => {
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
+      if (response.status === 401 && !endpoint.startsWith('/auth/login')) {
+        localStorage.removeItem(STORAGE_KEYS.TOKEN)
+        localStorage.removeItem(STORAGE_KEYS.USER)
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+      }
       const error = new Error(data.message || `HTTP ${response.status}: Request failed`)
       error.status = response.status
       error.data = data

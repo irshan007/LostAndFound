@@ -15,38 +15,62 @@ const app = express()
 const PORT = process.env.PORT || 5000
 const isProduction = process.env.NODE_ENV === 'production'
 
-if (!process.env.JWT_SECRET) {
-  console.error('❌ JWT_SECRET is missing. Set it in server/.env before starting.')
-  if (isProduction) {
+app.set('trust proxy', 1)
+app.disable('x-powered-by')
+
+if (isProduction) {
+  const missingEnv = ['JWT_SECRET', 'MONGODB_URI', 'CLIENT_URL'].filter((key) => !process.env[key]?.trim())
+  if (missingEnv.length > 0) {
+    console.error(`❌ Missing required production environment variables: ${missingEnv.join(', ')}`)
     process.exit(1)
   }
+} else if (!process.env.JWT_SECRET) {
+  console.warn('⚠️ JWT_SECRET is missing. Set it in server/.env before authenticating.')
 }
 
+// ─── Security Headers ────────────────────────────────────────────────────────
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('X-DNS-Prefetch-Control', 'off')
+  if (isProduction) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  }
+  next()
+})
+
 // ─── Core Middleware ──────────────────────────────────────────────────────────
-const clientOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-].filter(Boolean)
+const configuredOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+
+const clientOrigins = isProduction
+  ? configuredOrigins
+  : Array.from(new Set([...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173']))
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Non-browser / same-origin requests may omit Origin
+      // Non-browser / same-origin / health check requests may omit Origin
       if (!origin) return callback(null, true)
-      if (clientOrigins.includes(origin)) return callback(null, true)
+      const normalizedOrigin = origin.replace(/\/+$/, '')
+      if (clientOrigins.includes(normalizedOrigin)) return callback(null, true)
       if (!isProduction) {
         console.warn(`CORS allowing unlisted origin in development: ${origin}`)
         return callback(null, true)
       }
-      return callback(new Error(`CORS blocked for origin: ${origin}`))
+      const corsErr = new Error('Not allowed by CORS')
+      corsErr.status = 403
+      return callback(corsErr)
     },
     credentials: true,
   })
 )
 
-app.use(express.json())
-app.use(express.urlencoded({ extended: true }))
+app.use(express.json({ limit: '100kb' }))
+app.use(express.urlencoded({ extended: true, limit: '100kb' }))
 
 // ─── Request Logger ──────────────────────────────────────────────────────────
 app.use((req, res, next) => {
@@ -87,10 +111,18 @@ app.use((req, res) => {
 
 // ─── Central Error Handler ───────────────────────────────────────────────────
 app.use((err, req, res, next) => {
-  console.error('Unhandled server error:', err)
-  res.status(err.status || 500).json({
+  const status = err.status || 500
+  if (status >= 500) {
+    console.error('Unhandled server error:', err)
+  }
+  const safeMessage =
+    isProduction && status >= 500
+      ? 'An unexpected internal server error occurred.'
+      : err.message || 'An unexpected internal server error occurred.'
+
+  res.status(status).json({
     success: false,
-    message: err.message || 'An unexpected internal server error occurred.',
+    message: safeMessage,
   })
 })
 

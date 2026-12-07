@@ -12,7 +12,14 @@ let listenersRegistered = false
  * Reads MONGODB_URI from environment variables, falling back to local MongoDB.
  */
 export const connectMongoDB = async (uriOverride) => {
-  const uri = uriOverride || process.env.MONGODB_URI || DEFAULT_MONGODB_URI
+  const isProduction = process.env.NODE_ENV === 'production'
+  const configuredUri = uriOverride || process.env.MONGODB_URI
+
+  if (isProduction && !configuredUri) {
+    throw new Error('MONGODB_URI environment variable is required in production.')
+  }
+
+  const uri = configuredUri || DEFAULT_MONGODB_URI
 
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection

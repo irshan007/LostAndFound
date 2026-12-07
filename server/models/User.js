@@ -2,12 +2,6 @@ import mongoose from 'mongoose'
 
 const userSchema = new mongoose.Schema(
   {
-    legacyId: {
-      type: String,
-      unique: true,
-      sparse: true,
-      trim: true,
-    },
     username: {
       type: String,
       required: [true, 'Username is required.'],
@@ -38,7 +32,7 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       required: true,
-      enum: ['super_admin', 'dept_head', 'student'],
+      enum: ['dept_head', 'student'],
       default: 'student',
     },
     department: {

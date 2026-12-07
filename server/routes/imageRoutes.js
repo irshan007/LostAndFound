@@ -33,6 +33,8 @@ router.get('/:id', async (req, res) => {
       'Content-Type': imageDoc.contentType || 'image/webp',
       'Content-Length': byteLength,
       'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
     })
 
     return res.status(200).send(payload)

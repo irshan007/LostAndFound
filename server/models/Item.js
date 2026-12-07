@@ -2,12 +2,6 @@ import mongoose from 'mongoose'
 
 const itemSchema = new mongoose.Schema(
   {
-    legacyId: {
-      type: String,
-      unique: true,
-      sparse: true,
-      trim: true,
-    },
     title: {
       type: String,
       required: [true, 'Item title is required.'],

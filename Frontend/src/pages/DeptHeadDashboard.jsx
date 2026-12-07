@@ -71,7 +71,7 @@ const Toast = ({ toast, onClose }) => {
 
 /* ═══════════════════════════════════════════════════════════════════════════ */
 const DeptHeadDashboard = () => {
-  const { currentUser, usersList, itemsList, addAdmin, removeAdmin, addItem, toggleItemStatus, deleteItem, logout } = useAuth()
+  const { currentUser, usersList, itemsList, itemsLoading, itemsError, refreshItems, addAdmin, removeAdmin, addItem, toggleItemStatus, deleteItem, logout } = useAuth()
   const navigate = useNavigate()
 
   const [activeSection, setActiveSection] = useState('inventory')
@@ -102,7 +102,7 @@ const DeptHeadDashboard = () => {
 
   const [uploadBusy, setUploadBusy] = useState(false)
   const [staffBusy, setStaffBusy] = useState(false)
-  const isElevatedAdmin = currentUser?.rawRole === 'super_admin'
+  const [actionBusyId, setActionBusyId] = useState(null)
 
   const handleImageChange = (e) => {
     const file = e.target.files[0]
@@ -189,8 +189,8 @@ const DeptHeadDashboard = () => {
       showToast('error', 'Name, username, and password are required.')
       return
     }
-    if (staffForm.password.trim().length < 6) {
-      showToast('error', 'Password must be at least 6 characters.')
+    if (staffForm.password.trim().length < 8) {
+      showToast('error', 'Password must be at least 8 characters.')
       return
     }
     const exists = usersList.some(
@@ -207,20 +207,13 @@ const DeptHeadDashboard = () => {
         username: staffForm.username.trim(),
         email: staffForm.email.trim() || `${staffForm.username.trim()}@campus.edu`,
         password: staffForm.password,
-        department: isElevatedAdmin
-          ? staffForm.department.trim() || 'General'
-          : currentUser?.department || 'General',
-        staffId: staffForm.staffId.trim() || `STF-${Date.now().toString().slice(-4)}`,
-        role: isElevatedAdmin ? 'dept_head' : 'student',
+        department: currentUser?.department || 'General',
+        staffId: staffForm.staffId.trim() || null,
+        role: 'student',
       })
       const addedName = staffForm.name.trim()
       setStaffForm({ name: '', username: '', email: '', password: '', department: '', staffId: '' })
-      showToast(
-        'success',
-        isElevatedAdmin
-          ? `Added department head "${addedName}".`
-          : `Added student account "${addedName}".`
-      )
+      showToast('success', `Added student account "${addedName}".`)
       return created
     } catch (err) {
       showToast('error', err.message || 'Failed to add user.')
@@ -230,17 +223,13 @@ const DeptHeadDashboard = () => {
   }
 
   const managedUsers = useMemo(() => {
-    if (isElevatedAdmin) {
-      return usersList.filter((u) => u.role === 'depthead' || u.rawRole === 'dept_head')
-    }
     return usersList.filter((u) => u.role === 'student' || u.rawRole === 'student')
-  }, [usersList, isElevatedAdmin])
+  }, [usersList])
 
   const scopedItems = useMemo(() => {
-    if (isElevatedAdmin) return itemsList
     const dept = (currentUser?.department || '').toLowerCase()
     return itemsList.filter((item) => (item.department || '').toLowerCase() === dept)
-  }, [itemsList, currentUser?.department, isElevatedAdmin])
+  }, [itemsList, currentUser?.department])
 
   const filteredItems = useMemo(() => {
     const q = itemSearch.trim().toLowerCase()
@@ -296,13 +285,14 @@ const DeptHeadDashboard = () => {
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
               <Trash2 className="h-5 w-5" />
             </div>
-            <h2 className="text-base font-bold text-slate-900">Remove department head?</h2>
+            <h2 className="text-base font-bold text-slate-900">Remove student account?</h2>
             <p className="mt-1.5 text-sm text-slate-600">
               This will revoke portal access for <span className="font-semibold text-slate-900">{confirmDeleteAdmin.name}</span>. This action cannot be undone.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={actionBusyId === confirmDeleteAdmin.id}
                 onClick={() => setConfirmDeleteAdmin(null)}
                 className="btn-secondary py-2 px-3.5 text-xs"
               >
@@ -310,13 +300,17 @@ const DeptHeadDashboard = () => {
               </button>
               <button
                 type="button"
+                disabled={actionBusyId === confirmDeleteAdmin.id}
                 onClick={async () => {
+                  if (actionBusyId) return
+                  setActionBusyId(confirmDeleteAdmin.id)
                   try {
                     await removeAdmin(confirmDeleteAdmin.id)
                     showToast('success', `Removed ${confirmDeleteAdmin.name}.`)
                   } catch (err) {
-                    showToast('error', err.message || 'Failed to remove admin.')
+                    showToast('error', err.message || 'Failed to remove user.')
                   } finally {
+                    setActionBusyId(null)
                     setConfirmDeleteAdmin(null)
                   }
                 }}
@@ -356,13 +350,17 @@ const DeptHeadDashboard = () => {
               </button>
               <button
                 type="button"
+                disabled={actionBusyId === confirmDeleteItem.id}
                 onClick={async () => {
+                  if (actionBusyId) return
+                  setActionBusyId(confirmDeleteItem.id)
                   try {
                     await deleteItem(confirmDeleteItem.id)
                     showToast('success', `Deleted "${confirmDeleteItem.title}".`)
                   } catch (err) {
                     showToast('error', err.message || 'Failed to delete item.')
                   } finally {
+                    setActionBusyId(null)
                     setConfirmDeleteItem(null)
                   }
                 }}
@@ -420,7 +418,7 @@ const DeptHeadDashboard = () => {
           />
           <NavItem
             icon={Users}
-            label={isElevatedAdmin ? 'Department Heads' : 'Department Users'}
+            label="Department Students"
             badge={managedUsers.length}
             active={activeSection === 'staff'}
             onClick={() => switchSection('staff')}
@@ -469,7 +467,7 @@ const DeptHeadDashboard = () => {
             <h1 className="text-lg font-bold text-slate-900">
               {activeSection === 'inventory' && 'Items Inventory'}
               {activeSection === 'upload' && 'Log Found Item'}
-              {activeSection === 'staff' && (isElevatedAdmin ? 'Department Heads' : 'Department Users')}
+              {activeSection === 'staff' && 'Department Students'}
             </h1>
           </div>
 
@@ -488,6 +486,20 @@ const DeptHeadDashboard = () => {
           {/* ── SECTION: INVENTORY ──────────────────────────────────────── */}
           {activeSection === 'inventory' && (
             <div className="space-y-5">
+              {itemsError && (
+                <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                  <span className="font-medium">{itemsError}</span>
+                  <button type="button" onClick={refreshItems} className="btn-secondary py-1.5 px-3 text-xs">
+                    Retry
+                  </button>
+                </div>
+              )}
+              {itemsLoading && scopedItems.length === 0 && (
+                <div className="surface-card flex items-center justify-center gap-3 py-10 text-sm text-slate-600">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+                  <span>Loading department inventory…</span>
+                </div>
+              )}
               {/* Summary stats row */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="surface-card p-4">
@@ -581,15 +593,20 @@ const DeptHeadDashboard = () => {
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  disabled={actionBusyId === item.id}
                                   onClick={async () => {
+                                    if (actionBusyId) return
+                                    setActionBusyId(item.id)
                                     try {
                                       const updated = await toggleItemStatus(item.id)
                                       showToast('success', `Marked "${item.title}" as ${updated.status}.`)
                                     } catch (err) {
                                       showToast('error', err.message || 'Failed to update status.')
+                                    } finally {
+                                      setActionBusyId(null)
                                     }
                                   }}
-                                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer transition-colors"
+                                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-50 cursor-pointer transition-colors"
                                 >
                                   {isClaimed ? 'Reactivate' : 'Mark Claimed'}
                                 </button>
@@ -740,7 +757,7 @@ const DeptHeadDashboard = () => {
               <div className="surface-card lg:col-span-3 overflow-hidden">
                 <div className="border-b border-slate-200 bg-slate-50/60 px-5 py-4">
                   <h2 className="text-sm font-bold text-slate-900">
-                    {isElevatedAdmin ? 'Active Department Heads' : 'Students in your department'}
+                    Students in your department
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {managedUsers.length} account{managedUsers.length !== 1 ? 's' : ''}
@@ -769,18 +786,16 @@ const DeptHeadDashboard = () => {
                             </p>
                           </div>
                         </div>
-                        {isElevatedAdmin ? (
-                          <button
-                            type="button"
-                            disabled={isSelf}
-                            onClick={() => setConfirmDeleteAdmin(admin)}
-                            className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                            aria-label={`Remove ${admin.name}`}
-                            title={isSelf ? 'Cannot remove yourself' : 'Remove department head'}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        ) : null}
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() => setConfirmDeleteAdmin(admin)}
+                          className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                          aria-label={`Remove ${admin.name}`}
+                          title={isSelf ? 'Cannot remove yourself' : 'Remove student account'}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </li>
                     )
                   })}
@@ -799,7 +814,7 @@ const DeptHeadDashboard = () => {
                     <UserPlus className="h-4 w-4" />
                   </div>
                   <h2 className="text-sm font-bold text-slate-900">
-                    {isElevatedAdmin ? 'Add Department Head' : 'Add Student Account'}
+                    Add Student Account
                   </h2>
                 </div>
                 <form onSubmit={handleAddStaff} className="space-y-3">
@@ -814,7 +829,7 @@ const DeptHeadDashboard = () => {
                       required
                       value={staffForm.name}
                       onChange={handleStaffChange}
-                      placeholder={isElevatedAdmin ? 'Dr. Anita Rao' : 'Alex Morgan'}
+                      placeholder="Enter full name"
                       className="input-field py-2 text-xs"
                     />
                   </div>
@@ -829,53 +844,32 @@ const DeptHeadDashboard = () => {
                       required
                       value={staffForm.username}
                       onChange={handleStaffChange}
-                      placeholder={isElevatedAdmin ? 'ece_head' : 'student2'}
+                      placeholder="Enter username"
                       className="input-field py-2 text-xs"
                     />
                   </div>
                   <div>
                     <label htmlFor="staff-password" className="mb-1 block text-xs font-semibold text-slate-700">
-                      Password * (min 6 characters)
+                      Password * (min 8 characters)
                     </label>
                     <input
                       id="staff-password"
                       name="password"
                       type="password"
                       required
-                      minLength={6}
+                      minLength={8}
                       value={staffForm.password}
                       onChange={handleStaffChange}
                       placeholder="Temporary password"
                       className="input-field py-2 text-xs"
                     />
                   </div>
-                  {isElevatedAdmin ? (
-                    <div>
-                      <label htmlFor="staff-dept" className="mb-1 block text-xs font-semibold text-slate-700">
-                        Department
-                      </label>
-                      <input
-                        id="staff-dept"
-                        name="department"
-                        type="text"
-                        value={staffForm.department}
-                        onChange={handleStaffChange}
-                        placeholder="ECE"
-                        className="input-field py-2 text-xs"
-                      />
-                    </div>
-                  ) : (
-                    <p className="text-[11px] text-slate-500">
-                      New students are created in <strong>{currentUser?.department || 'your department'}</strong>.
-                    </p>
-                  )}
+                  <p className="text-[11px] text-slate-500">
+                    New students are created in <strong>{currentUser?.department || 'your department'}</strong>.
+                  </p>
                   <button type="submit" className="btn-primary w-full py-2.5 text-xs mt-1" disabled={staffBusy}>
                     <UserPlus className="h-3.5 w-3.5" />
-                    {staffBusy
-                      ? 'Saving…'
-                      : isElevatedAdmin
-                        ? 'Add Department Head'
-                        : 'Add Student'}
+                    {staffBusy ? 'Saving…' : 'Add Student'}
                   </button>
                 </form>
               </div>

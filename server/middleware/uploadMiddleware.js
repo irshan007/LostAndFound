@@ -34,6 +34,12 @@ export const uploadItemImage = (req, res, next) => {
 
   upload.single('image')(req, res, (err) => {
     if (err) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({
+          success: false,
+          message: 'Image file must be 5 MB or smaller.',
+        })
+      }
       return res.status(err.status || 400).json({
         success: false,
         message: err.message || 'Invalid image upload.',

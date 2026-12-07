@@ -1,10 +1,19 @@
 import mongoose from 'mongoose'
 import Item from '../models/Item.js'
 import ItemImage from '../models/ItemImage.js'
-import User from '../models/User.js'
 import { optimizeUploadedImage } from '../utils/imageOptimizer.js'
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const asString = (val) => (typeof val === 'string' ? val.trim() : '')
+const isSafeHttpUrl = (val) => {
+  if (!val) return true
+  try {
+    const parsed = new URL(val)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
 
 const buildImageUrl = (item, req) => {
   if (item.imageId) {
@@ -50,14 +59,11 @@ const isStrictObjectId = (id) =>
   typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id) && mongoose.Types.ObjectId.isValid(id)
 
 const resolveItemById = async (id, { populatePoster = false } = {}) => {
-  const isObjectId = isStrictObjectId(id)
-  const isLegacyId = /^ITEM-/i.test(id)
-
-  if (!isObjectId && !isLegacyId) {
+  if (!isStrictObjectId(id)) {
     return { invalidId: true, item: null }
   }
 
-  let query = isObjectId ? Item.findById(id) : Item.findOne({ legacyId: id })
+  let query = Item.findById(id)
   if (populatePoster) {
     query = query.populate('postedBy', 'name email phone staffId avatarInitials')
   }
@@ -74,21 +80,25 @@ export const getAllItems = async (req, res) => {
     const { department, status, search, category, page, limit } = req.query
     const filter = {}
 
-    if (department && department !== 'All Departments') {
-      const regex = new RegExp(escapeRegex(department.trim()), 'i')
+    const deptFilter = asString(department)
+    if (deptFilter && deptFilter !== 'All Departments') {
+      const regex = new RegExp(escapeRegex(deptFilter), 'i')
       filter.$or = [{ department: regex }, { location: regex }]
     }
 
-    if (status && status !== 'all') {
-      filter.status = status.trim().toLowerCase()
+    const statusFilter = asString(status).toLowerCase()
+    if (statusFilter && statusFilter !== 'all' && ['active', 'claimed'].includes(statusFilter)) {
+      filter.status = statusFilter
     }
 
-    if (category && category !== 'All') {
-      filter.category = new RegExp(`^${escapeRegex(category.trim())}$`, 'i')
+    const categoryFilter = asString(category)
+    if (categoryFilter && categoryFilter !== 'All') {
+      filter.category = new RegExp(`^${escapeRegex(categoryFilter)}$`, 'i')
     }
 
-    if (search && search.trim()) {
-      const termRegex = new RegExp(escapeRegex(search.trim()), 'i')
+    const searchTerm = asString(search)
+    if (searchTerm) {
+      const termRegex = new RegExp(escapeRegex(searchTerm), 'i')
       const searchConds = [
         { title: termRegex },
         { description: termRegex },
@@ -107,7 +117,7 @@ export const getAllItems = async (req, res) => {
       .populate('postedBy', 'name email phone staffId avatarInitials')
       .sort({ date: -1, createdAt: -1 })
 
-    const parsedLimit = parseInt(limit, 10)
+    const parsedLimit = Math.min(parseInt(limit, 10) || 0, 100)
     const parsedPage = parseInt(page, 10)
     if (!Number.isNaN(parsedLimit) && parsedLimit > 0) {
       const skip = !Number.isNaN(parsedPage) && parsedPage > 0 ? (parsedPage - 1) * parsedLimit : 0
@@ -172,33 +182,35 @@ export const getItemById = async (req, res) => {
  */
 export const createItem = async (req, res) => {
   try {
-    const { title, description, location, department, date, category, imageUrl, image_url } = req.body
+    const { title, description, location, date, category, imageUrl, image_url } = req.body || {}
+    const cleanTitle = asString(title)
+    const cleanLocation = asString(location)
+    const cleanDescription = asString(description)
+    const cleanCategory = asString(category) || 'General'
 
-    if (!title || !title.trim()) {
+    if (!cleanTitle) {
       return res.status(400).json({
         success: false,
         message: 'Item title is required.',
       })
     }
 
-    if (!location || !location.trim()) {
+    if (!cleanLocation) {
       return res.status(400).json({
         success: false,
         message: 'Item found location is required.',
       })
     }
 
-    let postedByObjectId = null
-    if (req.user?.id) {
-      if (mongoose.Types.ObjectId.isValid(req.user.id)) {
-        postedByObjectId = req.user.id
-      } else {
-        const poster = await User.findOne({ legacyId: req.user.id }).select('_id')
-        postedByObjectId = poster?._id || null
-      }
-    }
+    const postedByObjectId = isStrictObjectId(req.user?.id) ? req.user.id : null
 
-    let resolvedImageUrl = (imageUrl || image_url || '').trim() || null
+    let resolvedImageUrl = asString(imageUrl) || asString(image_url) || null
+    if (resolvedImageUrl && !isSafeHttpUrl(resolvedImageUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image URL must be a valid HTTP or HTTPS URL.',
+      })
+    }
     let resolvedImageId = null
     let newlyCreatedImageId = null
 
@@ -235,16 +247,13 @@ export const createItem = async (req, res) => {
     let newItem
     try {
       newItem = await Item.create({
-        title: title.trim(),
-        description: (description || '').trim(),
-        location: location.trim(),
-        department:
-          req.user?.role === 'dept_head'
-            ? (req.user.department || 'General').trim()
-            : (department || req.user.department || 'General').trim(),
+        title: cleanTitle,
+        description: cleanDescription,
+        location: cleanLocation,
+        department: (req.user?.department || 'General').trim(),
         date: date ? new Date(date) : new Date(),
         status: 'active',
-        category: (category || 'General').trim(),
+        category: cleanCategory,
         imageUrl: resolvedImageUrl,
         imageId: resolvedImageId,
         postedBy: postedByObjectId,
@@ -307,11 +316,10 @@ export const updateItemStatus = async (req, res) => {
       })
     }
 
-    let newStatus = status
-    if (!newStatus || !['active', 'claimed'].includes(newStatus.toLowerCase())) {
+    const rawStatus = asString(status).toLowerCase()
+    let newStatus = rawStatus
+    if (!newStatus || !['active', 'claimed'].includes(newStatus)) {
       newStatus = item.status === 'active' ? 'claimed' : 'active'
-    } else {
-      newStatus = newStatus.toLowerCase()
     }
 
     item.status = newStatus

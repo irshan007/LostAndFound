@@ -9,11 +9,11 @@ import { authenticateToken, requireRole } from '../middleware/authMiddleware.js'
 
 const router = Router()
 
-// Protected User Management: Super Admins can create Dept Heads; Dept Heads can create Students
+// Protected User Management: Dept Heads manage student accounts in their department
 router.post(
   '/users',
   authenticateToken,
-  requireRole(['super_admin', 'dept_head']),
+  requireRole(['dept_head']),
   createUser
 )
 
@@ -21,15 +21,15 @@ router.post(
 router.get(
   '/users',
   authenticateToken,
-  requireRole(['super_admin', 'dept_head']),
+  requireRole(['dept_head']),
   getUsers
 )
 
-// DELETE /api/admin/users/:id - Super Admin removes a department head or user
+// DELETE /api/admin/users/:id - Dept Head removes a student account in their department
 router.delete(
   '/users/:id',
   authenticateToken,
-  requireRole(['super_admin']),
+  requireRole(['dept_head']),
   deleteUser
 )
 

@@ -9,6 +9,13 @@ import ItemImage from '../models/ItemImage.js'
  * Protected against accidental execution: requires `--confirm` flag or `CONFIRM_CLEAR=true`.
  */
 export const clearAllData = async () => {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_CLEAR !== 'true') {
+    console.error(
+      '🛑 Aborted: clear-db is blocked in production unless ALLOW_PRODUCTION_CLEAR=true is explicitly set.'
+    )
+    process.exit(1)
+  }
+
   const confirmed =
     process.argv.includes('--confirm') || process.env.CONFIRM_CLEAR === 'true'
 

@@ -13,7 +13,6 @@ const normalizeRole = (role) => {
   if (!role) return ''
   const r = role.toLowerCase().trim()
   if (r === 'dept_head' || r === 'depthead') return 'depthead'
-  if (r === 'super_admin' || r === 'superadmin') return 'depthead'
   return r
 }
 
@@ -86,6 +85,16 @@ export const AuthProvider = ({ children }) => {
     }
   }, [])
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      authApi.logout()
+      setCurrentUser(null)
+      setUsersList([])
+    }
+    window.addEventListener('auth:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
+  }, [])
+
   // Restore session and load items from MongoDB backend on mount
   useEffect(() => {
     refreshItems()
@@ -144,18 +153,10 @@ export const AuthProvider = ({ children }) => {
   }
 
   const addAdmin = async (newAdminObj) => {
-    // super_admin may create dept heads; dept_head may only create students
-    const requestedRole =
-      newAdminObj.role ||
-      (currentUser?.rawRole === 'super_admin' ? 'dept_head' : 'student')
-
     const res = await adminApi.createUser({
       ...newAdminObj,
-      role: requestedRole,
-      department:
-        currentUser?.rawRole === 'dept_head'
-          ? currentUser.department
-          : newAdminObj.department,
+      role: 'student',
+      department: currentUser?.department,
     })
     if (res?.success && res?.data) {
       const created = normalizeUser(res.data)
@@ -165,13 +166,10 @@ export const AuthProvider = ({ children }) => {
     throw new Error(res?.message || 'Failed to add user.')
   }
 
-  const removeAdmin = async (adminId) => {
-    if (currentUser && adminId === currentUser.id) return
-    if (currentUser?.rawRole !== 'super_admin') {
-      throw new Error('Only elevated administrators can remove user accounts.')
-    }
-    await adminApi.deleteUser(adminId)
-    setUsersList((prev) => prev.filter((u) => u.id !== adminId))
+  const removeAdmin = async (userId) => {
+    if (currentUser && userId === currentUser.id) return
+    await adminApi.deleteUser(userId)
+    setUsersList((prev) => prev.filter((u) => u.id !== userId))
   }
 
   const addItem = async (newItem) => {

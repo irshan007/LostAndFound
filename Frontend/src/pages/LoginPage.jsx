@@ -47,12 +47,6 @@ const LoginPage = () => {
     }
   }
 
-  const fillDemo = (u, p) => {
-    setUsername(u)
-    setPassword(p)
-    setError('')
-  }
-
   return (
     <main className="flex min-h-screen bg-gradient-brand">
       {/* Left decorative panel – visible on large screens */}
@@ -123,7 +117,7 @@ const LoginPage = () => {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. student or cse_head"
+                    placeholder="Enter your username or email"
                     className="input-field"
                     style={{ paddingLeft: '40px' }}
                   />
@@ -170,33 +164,6 @@ const LoginPage = () => {
                 {!isLoading && <ArrowRight className="h-4 w-4" />}
               </button>
             </form>
-
-            {/* Demo credentials — Vite DEV only */}
-            {import.meta.env.DEV && (
-              <div className="mt-6 border-t border-slate-200 pt-5">
-                <p className="mb-3 text-xs font-medium text-slate-500">
-                  Demo accounts — click to auto-fill
-                </p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => fillDemo('student', '123')}
-                    className="group rounded-lg border border-indigo-100 bg-indigo-50/50 px-3 py-2.5 text-left transition-all duration-200 hover:border-indigo-300 hover:bg-indigo-50 hover:shadow-sm cursor-pointer"
-                  >
-                    <div className="text-xs font-semibold text-indigo-700 group-hover:text-indigo-800">Student</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-indigo-500/80">student / 123</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fillDemo('cse_head', '123')}
-                    className="group rounded-lg border border-violet-100 bg-violet-50/50 px-3 py-2.5 text-left transition-all duration-200 hover:border-violet-300 hover:bg-violet-50 hover:shadow-sm cursor-pointer"
-                  >
-                    <div className="text-xs font-semibold text-violet-700 group-hover:text-violet-800">Dept Head</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-violet-500/80">cse_head / 123</div>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </section>
       </div>

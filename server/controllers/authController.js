@@ -22,10 +22,11 @@ const serializeUser = (user) => ({
  */
 export const login = async (req, res) => {
   try {
-    const { username, identifier, password, endpointRole } = req.body
-    const loginIdentifier = (username || identifier || '').trim().toLowerCase()
+    const { username, identifier, password, endpointRole } = req.body || {}
+    const rawIdentifier = typeof username === 'string' ? username : typeof identifier === 'string' ? identifier : ''
+    const loginIdentifier = rawIdentifier.trim().toLowerCase()
 
-    if (!loginIdentifier || !password) {
+    if (!loginIdentifier || typeof password !== 'string' || !password) {
       return res.status(400).json({
         success: false,
         message: 'Username/email and password are required.',
@@ -44,9 +45,8 @@ export const login = async (req, res) => {
     }
 
     // Optional role constraint check if endpointRole is provided
-    if (endpointRole) {
-      const normalizedEndpoint =
-        endpointRole === 'superadmin' ? 'super_admin' : endpointRole === 'depthead' ? 'dept_head' : endpointRole
+    if (typeof endpointRole === 'string' && endpointRole.trim()) {
+      const normalizedEndpoint = endpointRole === 'depthead' ? 'dept_head' : endpointRole.trim().toLowerCase()
       if (user.role !== normalizedEndpoint && user.role !== endpointRole) {
         return res.status(403).json({
           success: false,
@@ -107,13 +107,14 @@ export const login = async (req, res) => {
 export const getMe = async (req, res) => {
   try {
     const userId = req.user.id
-    let user = null
-
-    if (mongoose.Types.ObjectId.isValid(userId)) {
-      user = await User.findById(userId)
-    } else if (userId) {
-      user = await User.findOne({ legacyId: userId })
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid user identifier in token.',
+      })
     }
+
+    const user = await User.findById(userId)
 
     if (!user) {
       return res.status(404).json({

@@ -15,11 +15,11 @@ const router = Router()
 router.get('/', getAllItems)
 router.get('/:id', getItemById)
 
-// Protected Custodian & Admin Routes
+// Protected Department Head Routes
 router.post(
   '/',
   authenticateToken,
-  requireRole(['super_admin', 'dept_head']),
+  requireRole(['dept_head']),
   uploadItemImage,
   createItem
 )
@@ -27,14 +27,14 @@ router.post(
 router.put(
   '/:id/status',
   authenticateToken,
-  requireRole(['super_admin', 'dept_head']),
+  requireRole(['dept_head']),
   updateItemStatus
 )
 
 router.delete(
   '/:id',
   authenticateToken,
-  requireRole(['super_admin', 'dept_head']),
+  requireRole(['dept_head']),
   deleteItem
 )
 
