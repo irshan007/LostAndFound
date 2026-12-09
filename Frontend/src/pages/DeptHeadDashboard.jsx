@@ -535,7 +535,7 @@ const DeptHeadDashboard = () => {
                     onChange={(e) => setItemSearch(e.target.value)}
                     placeholder="Filter items…"
                     aria-label="Filter inventory"
-                    className="input-field pl-9 py-2 text-xs"
+                    className="input-field !pl-9 py-2 text-xs"
                   />
                 </div>
               </div>
